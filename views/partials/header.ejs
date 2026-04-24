@@ -1,0 +1,49 @@
+<%# views/partials/header.ejs — with Stats link %>
+  <!DOCTYPE html>
+  <html lang="en" data-theme="dark">
+
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>
+      <%= title %>
+    </title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet" />
+    <link rel="stylesheet" href="/css/style.css" />
+    <link rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙️</text></svg>" />
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+      (function () { var t = localStorage.getItem('theme') || 'dark'; document.documentElement.setAttribute('data-theme', t); })();
+    </script>
+  </head>
+
+  <body>
+    <nav class="navbar">
+      <div class="nav-container">
+        <a href="/" class="nav-brand">
+          <span class="brand-icon">🎙️</span>
+          <span class="brand-text">LectureAI</span>
+        </a>
+        <ul class="nav-links">
+          <li><a href="/" class="nav-link">🎙️ Record</a></li>
+          <li><a href="/live" class="nav-link">⏱️ Live Lecture</a></li>
+          <li><a href="/lectures" class="nav-link">📚 Dashboard</a></li>
+          <li><a href="/stats" class="nav-link">📊 Stats</a></li>
+          <li>
+            <button class="theme-toggle" id="themeToggle" title="Toggle dark/light mode">🌙</button>
+          </li>
+        </ul>
+      </div>
+    </nav>
+    <script>
+      var btn = document.getElementById('themeToggle');
+      function applyTheme(t) { document.documentElement.setAttribute('data-theme', t); if (btn) btn.textContent = t === 'dark' ? '🌙' : '☀️'; localStorage.setItem('theme', t); }
+      applyTheme(localStorage.getItem('theme') || 'dark');
+      if (btn) btn.addEventListener('click', function () { applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); });
+    </script>
+    <main class="main-wrapper">

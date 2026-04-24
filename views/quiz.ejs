@@ -1,0 +1,173 @@
+<%# views/quiz.ejs — Interactive Quiz Mode %>
+<%- include('partials/header') %>
+
+<div class="page-header">
+  <div class="page-header-left">
+    <a href="/lectures/<%= lecture._id %>" class="back-link">← Back to Lecture</a>
+    <h1 class="page-title">📝 Quiz: <%= lecture.title %></h1>
+    <p class="meta-date"><%= lecture.quiz.length %> questions &nbsp;·&nbsp; <%= lecture.subject %></p>
+  </div>
+</div>
+
+<div id="quizApp" style="max-width:720px; margin:0 auto; padding-bottom:3rem;">
+
+  <!-- Score banner (hidden until done) -->
+  <div id="scoreBanner" style="display:none; text-align:center;" class="result-card result-card--wide">
+    <div class="result-header">
+      <span class="result-icon">🏆</span>
+      <h2 class="result-title">Quiz Complete!</h2>
+    </div>
+    <p id="scoreText" style="font-size:1.5rem; font-weight:700; text-align:center; margin:1rem 0;"></p>
+    <p id="scoreMsg" style="text-align:center; color:var(--text-secondary); margin-bottom:1.5rem;"></p>
+    <div style="display:flex; gap:1rem; justify-content:center; flex-wrap:wrap;">
+      <button class="btn btn-primary" onclick="restartQuiz()">🔄 Retry</button>
+      <a href="/lectures/<%= lecture._id %>" class="btn btn-secondary">← Back to Lecture</a>
+      <a href="/flashcards/<%= lecture._id %>" class="btn btn-ghost">🃏 Study Flashcards</a>
+    </div>
+  </div>
+
+  <!-- Progress bar -->
+  <div id="progressWrap" style="margin-bottom:1.5rem;">
+    <div style="display:flex; justify-content:space-between; font-size:0.85rem; color:var(--text-secondary); margin-bottom:6px;">
+      <span id="qCounter">Question 1 of <%= lecture.quiz.length %></span>
+      <span id="qScore">Score: 0</span>
+    </div>
+    <div style="background:var(--bg-secondary); border-radius:99px; height:6px; overflow:hidden;">
+      <div id="progressBar" style="height:100%; background:var(--accent); border-radius:99px; transition:width .3s; width:0%;"></div>
+    </div>
+  </div>
+
+  <!-- Question cards -->
+  <div id="questionContainer">
+    <% lecture.quiz.forEach(function(q, qi) { %>
+    <div class="result-card result-card--wide quiz-question" id="q-<%= qi %>" style="<%= qi === 0 ? '' : 'display:none;' %>">
+      <p style="font-size:0.8rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:.75rem;">Question <%= qi + 1 %></p>
+      <p style="font-size:1.1rem; font-weight:600; margin-bottom:1.5rem; line-height:1.5;"><%= q.question %></p>
+      <div class="quiz-options" id="opts-<%= qi %>">
+        <% q.options.forEach(function(opt, oi) { %>
+        <button
+          class="quiz-option-btn"
+          data-qi="<%= qi %>"
+          data-opt="<%= opt %>"
+          data-correct="<%= q.answer %>"
+          onclick="selectAnswer(this)"
+        ><%= opt %></button>
+        <% }); %>
+      </div>
+      <div id="feedback-<%= qi %>" style="display:none; margin-top:1rem; padding:.75rem 1rem; border-radius:8px; font-size:.9rem;"></div>
+      <div style="display:flex; justify-content:flex-end; margin-top:1.25rem;">
+        <button class="btn btn-primary" id="next-<%= qi %>" style="display:none;" onclick="nextQuestion(<%= qi %>)">
+          <%= qi === lecture.quiz.length - 1 ? 'Finish Quiz →' : 'Next →' %>
+        </button>
+      </div>
+    </div>
+    <% }); %>
+  </div>
+
+</div>
+
+<script>
+(function() {
+  var total = <%= lecture.quiz.length %>;
+  var score = 0;
+  var current = 0;
+  var answered = new Array(total).fill(false);
+
+  window.selectAnswer = function(btn) {
+    var qi = parseInt(btn.dataset.qi);
+    if (answered[qi]) return;
+    answered[qi] = true;
+
+    var correct = btn.dataset.correct;
+    var chosen = btn.dataset.opt;
+    var isRight = chosen === correct;
+
+    // Style all options
+    var opts = document.querySelectorAll('#opts-' + qi + ' .quiz-option-btn');
+    opts.forEach(function(b) {
+      b.disabled = true;
+      if (b.dataset.opt === correct) {
+        b.style.background = 'rgba(34,197,94,.15)';
+        b.style.borderColor = '#22c55e';
+        b.style.color = '#22c55e';
+      } else if (b === btn && !isRight) {
+        b.style.background = 'rgba(239,68,68,.15)';
+        b.style.borderColor = '#ef4444';
+        b.style.color = '#ef4444';
+      }
+    });
+
+    // Feedback
+    var fb = document.getElementById('feedback-' + qi);
+    fb.style.display = 'block';
+    if (isRight) {
+      score++;
+      fb.style.background = 'rgba(34,197,94,.1)';
+      fb.style.border = '1px solid #22c55e44';
+      fb.style.color = '#22c55e';
+      fb.textContent = '✅ Correct!';
+    } else {
+      fb.style.background = 'rgba(239,68,68,.1)';
+      fb.style.border = '1px solid #ef444444';
+      fb.style.color = '#ef4444';
+      fb.textContent = '❌ Incorrect. Correct answer: ' + correct;
+    }
+
+    document.getElementById('qScore').textContent = 'Score: ' + score;
+    document.getElementById('next-' + qi).style.display = 'inline-flex';
+  };
+
+  window.nextQuestion = function(qi) {
+    document.getElementById('q-' + qi).style.display = 'none';
+    current = qi + 1;
+    var pct = Math.round((current / total) * 100);
+    document.getElementById('progressBar').style.width = pct + '%';
+
+    if (current >= total) {
+      showScore();
+    } else {
+      document.getElementById('q-' + current).style.display = 'block';
+      document.getElementById('qCounter').textContent = 'Question ' + (current + 1) + ' of ' + total;
+    }
+  };
+
+  function showScore() {
+    document.getElementById('progressWrap').style.display = 'none';
+    document.getElementById('questionContainer').style.display = 'none';
+    var banner = document.getElementById('scoreBanner');
+    banner.style.display = 'block';
+    var pct = Math.round((score / total) * 100);
+    document.getElementById('scoreText').textContent = score + ' / ' + total + ' (' + pct + '%)';
+    var msg = pct >= 80 ? '🎉 Excellent work!' : pct >= 50 ? '👍 Good effort, keep studying!' : '📚 Review the material and try again.';
+    document.getElementById('scoreMsg').textContent = msg;
+  }
+
+  window.restartQuiz = function() {
+    score = 0; current = 0;
+    answered = new Array(total).fill(false);
+    document.getElementById('progressWrap').style.display = 'block';
+    document.getElementById('questionContainer').style.display = 'block';
+    document.getElementById('scoreBanner').style.display = 'none';
+    document.getElementById('progressBar').style.width = '0%';
+    document.getElementById('qScore').textContent = 'Score: 0';
+    document.getElementById('qCounter').textContent = 'Question 1 of ' + total;
+
+    for (var i = 0; i < total; i++) {
+      var qEl = document.getElementById('q-' + i);
+      qEl.style.display = i === 0 ? 'block' : 'none';
+      var opts = qEl.querySelectorAll('.quiz-option-btn');
+      opts.forEach(function(b) {
+        b.disabled = false;
+        b.style.background = '';
+        b.style.borderColor = '';
+        b.style.color = '';
+      });
+      var fb = document.getElementById('feedback-' + i);
+      fb.style.display = 'none';
+      document.getElementById('next-' + i).style.display = 'none';
+    }
+  };
+})();
+</script>
+
+<%- include('partials/footer') %>

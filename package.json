@@ -1,0 +1,37 @@
+{
+  "name": "ai-lecture-assistant",
+  "version": "1.0.0",
+  "description": "AI-powered lecture assistant that transcribes audio and generates summaries, mindmaps, questions and more using Google Gemini.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "keywords": [
+    "AI",
+    "lecture",
+    "gemini",
+    "transcription",
+    "education"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@google/generative-ai": "^0.21.0",
+    "axios": "^1.7.2",
+    "dotenv": "^16.4.5",
+    "ejs": "^3.1.10",
+    "express": "^4.22.1",
+    "groq-sdk": "^0.37.0",
+    "mongoose": "^8.4.1",
+    "multer": "^1.4.5-lts.1",
+    "socket.io": "^4.8.3",
+    "wav": "^1.0.2"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.4"
+  },
+  "overrides": {
+    "whatwg-url": "^14.0.0"
+  }
+}

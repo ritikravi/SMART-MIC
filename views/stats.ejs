@@ -1,0 +1,143 @@
+<%# views/stats.ejs — Statistics page %>
+    <%- include('partials/header') %>
+
+        <div class="page-header">
+            <div class="page-header-left">
+                <a href="/lectures" class="back-link">← Dashboard</a>
+                <h1 class="page-title">📊 Statistics</h1>
+                <p class="meta-date">Overview of all your lectures</p>
+            </div>
+        </div>
+
+        <div class="stats-grid">
+
+            <!-- Total & Words -->
+            <div class="stat-card stat-card--highlight">
+                <div class="stat-card-icon">🎙️</div>
+                <div class="stat-card-value">
+                    <%= total %>
+                </div>
+                <div class="stat-card-label">Total Lectures</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-card-icon">✅</div>
+                <div class="stat-card-value">
+                    <%= doneCount %>
+                </div>
+                <div class="stat-card-label">Processed</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-card-icon">📝</div>
+                <div class="stat-card-value">
+                    <%= (totalWords || 0).toLocaleString() %>
+                </div>
+                <div class="stat-card-label">Total Words Transcribed</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-card-icon">⏱️</div>
+                <div class="stat-card-value">
+                    <%= Math.ceil((totalWords || 0) / 200) %> min
+                </div>
+                <div class="stat-card-label">Estimated Read Time</div>
+            </div>
+
+        </div>
+
+        <div class="stats-detail-grid">
+
+            <!-- By Subject -->
+            <div class="stat-detail-card">
+                <h2 class="stat-detail-title">📚 By Subject</h2>
+                <% if (bySubject.length===0) { %>
+                    <p class="muted-text">No data yet</p>
+                    <% } else { %>
+                        <div class="stat-bar-list">
+                            <% var maxSubj=bySubject[0].count; %>
+                                <% bySubject.forEach(function(s) { %>
+                                    <div class="stat-bar-item">
+                                        <span class="stat-bar-label">
+                                            <%= s._id || 'General' %>
+                                        </span>
+                                        <div class="stat-bar-track">
+                                            <div class="stat-bar-fill"
+                                                style="width:<%= Math.round((s.count/maxSubj)*100) %>%"></div>
+                                        </div>
+                                        <span class="stat-bar-count">
+                                            <%= s.count %>
+                                        </span>
+                                    </div>
+                                    <% }); %>
+                        </div>
+                        <% } %>
+            </div>
+
+            <!-- By Difficulty -->
+            <div class="stat-detail-card">
+                <h2 class="stat-detail-title">⭐ By Difficulty</h2>
+                <% if (byDifficulty.length===0) { %>
+                    <p class="muted-text">Process some lectures first</p>
+                    <% } else { %>
+                        <div class="stat-pills-wrap">
+                            <% var diffColors={beginner:'#4ade80',intermediate:'#fbbf24',advanced:'#f87171'}; %>
+                                <% byDifficulty.forEach(function(d) { %>
+                                    <div class="stat-pill" style="border-color:<%= diffColors[d._id]||'#94a3b8' %>">
+                                        <span class="stat-pill-count" style="color:<%= diffColors[d._id]||'#94a3b8' %>">
+                                            <%= d.count %>
+                                        </span>
+                                        <span class="stat-pill-label">
+                                            <%= d._id %>
+                                        </span>
+                                    </div>
+                                    <% }); %>
+                        </div>
+                        <% } %>
+            </div>
+
+            <!-- By Status -->
+            <div class="stat-detail-card">
+                <h2 class="stat-detail-title">⚙️ By Status</h2>
+                <div class="stat-pills-wrap">
+                    <% var statColors={done:'#4ade80',pending:'#fbbf24',processing:'#60a5fa',error:'#f87171'}; %>
+                        <% byStatus.forEach(function(s) { %>
+                            <div class="stat-pill" style="border-color:<%= statColors[s._id]||'#94a3b8' %>">
+                                <span class="stat-pill-count" style="color:<%= statColors[s._id]||'#94a3b8' %>">
+                                    <%= s.count %>
+                                </span>
+                                <span class="stat-pill-label">
+                                    <%= s._id %>
+                                </span>
+                            </div>
+                            <% }); %>
+                </div>
+            </div>
+
+            <!-- By Language -->
+            <div class="stat-detail-card">
+                <h2 class="stat-detail-title">🌐 By Language</h2>
+                <% var
+                    langNames={en:'English',ur:'Urdu',hi:'Hindi',ar:'Arabic',fr:'French',de:'German',es:'Spanish',tr:'Turkish',zh:'Chinese'};
+                    %>
+                    <% if (byLanguage.length===0) { %>
+                        <p class="muted-text">No data yet</p>
+                        <% } else { %>
+                            <div class="stat-pills-wrap">
+                                <% byLanguage.forEach(function(l) { %>
+                                    <div class="stat-pill">
+                                        <span class="stat-pill-count">
+                                            <%= l.count %>
+                                        </span>
+                                        <span class="stat-pill-label">
+                                            <%= langNames[l._id] || l._id %>
+                                        </span>
+                                    </div>
+                                    <% }); %>
+                            </div>
+                            <% } %>
+            </div>
+
+        </div>
+
+        <%- include('partials/footer') %>

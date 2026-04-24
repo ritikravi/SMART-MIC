@@ -1,0 +1,218 @@
+<%# views/liveRecording.ejs — Continuous recording, 30s chunks, live transcript, mini summaries %>
+<%- include('partials/header') %>
+
+<section class="live-lecture-section">
+  <div class="card live-card">
+    <div class="card-header live-header">
+      <h1 class="card-title"><%= session.title %></h1>
+      <p class="card-subtitle"><%= session.subject %> · <%= session.language.toUpperCase() %></p>
+      <!-- Progress: Lecture recording active -->
+      <div class="live-progress" id="liveProgress">
+        <span class="live-progress-dot"></span>
+        <span class="live-progress-text" id="liveProgressText">Lecture recording active</span>
+        <span class="live-timer" id="liveTimer">00:00</span>
+      </div>
+    </div>
+
+    <div id="liveError" class="alert alert-error" style="display:none;"></div>
+
+    <!-- Start recording button (before user starts) -->
+    <div id="startRecordingWrap" class="live-start-wrap">
+      <p class="live-hint">Allow microphone access, then click to start recording. Chunks are sent every 30 seconds.</p>
+      <button type="button" class="btn btn-primary btn-lg" id="startRecordingBtn">
+        <span class="btn-icon">🎙️</span> Start recording
+      </button>
+    </div>
+
+    <!-- Recording active: End Lecture + live content -->
+    <div id="recordingActiveWrap" style="display:none;">
+      <div class="live-transcript-wrap">
+        <h3 class="live-section-title">📝 Live transcript</h3>
+        <div class="live-transcript" id="liveTranscript"></div>
+      </div>
+      <div class="live-minis-wrap">
+        <h3 class="live-section-title">📋 Mini summaries (every 5 min)</h3>
+        <div class="live-minis" id="liveMinis"></div>
+      </div>
+      <div class="live-actions">
+        <button type="button" class="btn btn-danger btn-lg" id="endLectureBtn">
+          <span class="btn-icon">⏹</span> End lecture
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.live-lecture-section { max-width: 800px; margin: 0 auto; }
+.live-card { padding: var(--space-lg); }
+.live-header { margin-bottom: var(--space-md); }
+.live-progress { display: flex; align-items: center; gap: var(--space-sm); margin-top: var(--space-sm); padding: var(--space-sm) var(--space-md); background: rgba(99, 102, 241, 0.15); border-radius: var(--radius-md); }
+.live-progress-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); animation: pulse 1.5s ease infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+.live-timer { margin-left: auto; font-variant-numeric: tabular-nums; }
+.live-start-wrap { text-align: center; padding: var(--space-xl); }
+.live-hint { color: var(--text-secondary); margin-bottom: var(--space-md); font-size: var(--font-sm); }
+.live-transcript-wrap, .live-minis-wrap { margin-bottom: var(--space-lg); }
+.live-section-title { font-size: var(--font-lg); margin-bottom: var(--space-sm); color: var(--text-secondary); }
+.live-transcript { min-height: 120px; max-height: 280px; overflow-y: auto; padding: var(--space-md); background: var(--bg-base); border-radius: var(--radius-md); border: 1px solid var(--border); font-size: var(--font-sm); line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+.live-minis { min-height: 60px; padding: var(--space-md); background: var(--bg-base); border-radius: var(--radius-md); border: 1px solid var(--border); }
+.live-mini-item { margin-bottom: var(--space-sm); padding: var(--space-sm); background: var(--bg-card); border-radius: var(--radius-sm); font-size: var(--font-sm); }
+.live-mini-item strong { color: var(--accent); }
+.live-actions { margin-top: var(--space-xl); }
+</style>
+
+<script>
+(function () {
+  var sessionId = '<%= sessionId %>';
+  var startRecordingBtn = document.getElementById('startRecordingBtn');
+  var startRecordingWrap = document.getElementById('startRecordingWrap');
+  var recordingActiveWrap = document.getElementById('recordingActiveWrap');
+  var liveTranscript = document.getElementById('liveTranscript');
+  var liveMinis = document.getElementById('liveMinis');
+  var liveProgressText = document.getElementById('liveProgressText');
+  var liveTimer = document.getElementById('liveTimer');
+  var endLectureBtn = document.getElementById('endLectureBtn');
+  var liveError = document.getElementById('liveError');
+
+  var mediaRecorder = null;
+  var stream = null;
+  var chunkIndex = 0;
+  var timerInterval = null;
+  var pollInterval = null;
+  var totalSeconds = 0;
+  var mimeType = 'audio/webm';
+  if (typeof MediaRecorder !== 'undefined' && !MediaRecorder.isTypeSupported(mimeType)) mimeType = 'audio/ogg;codecs=opus';
+  if (typeof MediaRecorder !== 'undefined' && !MediaRecorder.isTypeSupported(mimeType)) mimeType = '';
+
+  function showError(msg) {
+    liveError.textContent = msg;
+    liveError.style.display = 'block';
+  }
+  function hideError() {
+    liveError.style.display = 'none';
+  }
+
+  function startTimer() {
+    totalSeconds = 0;
+    timerInterval = setInterval(function () {
+      totalSeconds++;
+      var m = Math.floor(totalSeconds / 60);
+      var s = totalSeconds % 60;
+      liveTimer.textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    }, 1000);
+  }
+  function stopTimer() {
+    if (timerInterval) clearInterval(timerInterval);
+  }
+
+  function pollSession() {
+    fetch('/api/live/session/' + sessionId)
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.fullTranscript !== undefined) {
+          liveTranscript.textContent = data.fullTranscript || 'Waiting for transcript…';
+          liveTranscript.scrollTop = liveTranscript.scrollHeight;
+        }
+        if (data.miniSummaries && data.miniSummaries.length > 0) {
+          liveMinis.innerHTML = data.miniSummaries.map(function (m) {
+            return '<div class="live-mini-item"><strong>Part ' + m.part + '</strong><br>' + (m.text || '').replace(/\n/g, '<br>') + '</div>';
+          }).join('');
+        }
+        if (data.status === 'finalizing' || data.status === 'finalized') {
+          if (pollInterval) clearInterval(pollInterval);
+          if (data.status === 'finalized') {
+            window.location.href = '/live/' + sessionId + '/result';
+          }
+        }
+      })
+      .catch(function () {});
+  }
+
+  function uploadChunk(blob) {
+    var fd = new FormData();
+    fd.append('audio', blob, 'chunk-' + chunkIndex + (blob.type.indexOf('ogg') !== -1 ? '.ogg' : '.webm'));
+    fd.append('chunkIndex', chunkIndex);
+    chunkIndex++;
+    fetch('/api/live/chunk/' + sessionId, { method: 'POST', body: fd })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.fullTranscript !== undefined) {
+          liveTranscript.textContent = data.fullTranscript || liveTranscript.textContent;
+          liveTranscript.scrollTop = liveTranscript.scrollHeight;
+        }
+        if (data.miniSummaries && data.miniSummaries.length > 0) {
+          liveMinis.innerHTML = data.miniSummaries.map(function (m) {
+            return '<div class="live-mini-item"><strong>Part ' + m.part + '</strong><br>' + (m.text || '').replace(/\n/g, '<br>') + '</div>';
+          }).join('');
+        }
+        if (data.error) showError(data.error);
+      })
+      .catch(function (err) {
+        showError('Chunk upload failed: ' + (err.message || 'network error'));
+      });
+  }
+
+  function startRecording() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showError('Microphone not supported.');
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+      .then(function (s) {
+        stream = s;
+        startRecordingWrap.style.display = 'none';
+        recordingActiveWrap.style.display = 'block';
+        startTimer();
+        pollInterval = setInterval(pollSession, 3000);
+
+        var options = mimeType ? { mimeType: mimeType } : {};
+        mediaRecorder = new MediaRecorder(stream, options);
+        mediaRecorder.ondataavailable = function (e) {
+          if (e.data && e.data.size > 0) uploadChunk(e.data);
+        };
+        mediaRecorder.start(30000);
+      })
+      .catch(function (err) {
+        if (err.name === 'NotAllowedError') showError('Microphone access denied. Allow it in browser settings.');
+        else showError('Could not access microphone: ' + (err.message || ''));
+      });
+  }
+
+  function stopRecording() {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      // Flush final buffered chunk before stopping
+      try { mediaRecorder.requestData(); } catch(_) {}
+      setTimeout(function() {
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+      }, 150);
+    }
+    if (stream) {
+      stream.getTracks().forEach(function (t) { t.stop(); });
+    }
+    stopTimer();
+    liveProgressText.textContent = 'Ending lecture…';
+    endLectureBtn.disabled = true;
+    if (pollInterval) clearInterval(pollInterval);
+    pollInterval = setInterval(function () {
+      fetch('/api/live/session/' + sessionId).then(function (r) { return r.json(); }).then(function (data) {
+        if (data.status === 'finalized') {
+          clearInterval(pollInterval);
+          window.location.href = '/live/' + sessionId + '/result';
+        }
+      }).catch(function () {});
+    }, 1500);
+  }
+
+  startRecordingBtn.addEventListener('click', startRecording);
+  endLectureBtn.addEventListener('click', function () {
+    if (!confirm('End this lecture and generate final notes? Recording will stop.')) return;
+    fetch('/api/live/end/' + sessionId, { method: 'POST' })
+      .then(function (r) { return r.json(); })
+      .then(function () { stopRecording(); })
+      .catch(function () { showError('Failed to end session.'); });
+  });
+})();
+</script>
+
+<%- include('partials/footer') %>

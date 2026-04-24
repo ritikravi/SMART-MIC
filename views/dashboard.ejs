@@ -1,0 +1,507 @@
+<%# views/dashboard.ejs — Enhanced dashboard with sort, star, read time, cover strips %>
+    <%- include('partials/header') %>
+
+        <!-- Toast container -->
+        <div id="toastContainer" class="toast-container"></div>
+
+        <div class="page-header">
+            <div class="page-header-left">
+                <h1 class="page-title">📚 My Lectures</h1>
+                <p class="meta-date">
+                    <%= lectures.length %> lecture<%= lectures.length!==1?'s':'' %> &nbsp;·&nbsp; <a href="/stats"
+                                class="link-accent">View Stats →</a>
+                </p>
+            </div>
+            <div class="header-actions" style="display:flex; gap:10px;">
+                <button id="openDeviceMgrBtn" class="btn btn-secondary">🎙️ Connect Smart Mic</button>
+                <button id="openPiPanelBtn" class="btn btn-secondary" style="background:linear-gradient(135deg,#be123c,#9f1239);border:none;color:#fff;">🍓 Raspberry Pi</button>
+                <a href="/" class="btn btn-primary">+ Record New</a>
+            </div>
+        </div>
+
+        <!-- Search, Filter & Sort bar -->
+        <div class="filter-bar">
+            <div class="search-wrap">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="searchInput" class="form-input search-input" placeholder="Search lectures…" />
+            </div>
+            <select id="subjectFilter" class="form-input form-select filter-select">
+                <option value="">All Subjects</option>
+                <option value="General">📚 General</option>
+                <option value="Mathematics">📐 Mathematics</option>
+                <option value="Physics">⚛️ Physics</option>
+                <option value="Chemistry">🧪 Chemistry</option>
+                <option value="Biology">🧬 Biology</option>
+                <option value="Computer Science">💻 Computer Science</option>
+                <option value="History">🏛️ History</option>
+                <option value="Literature">📖 Literature</option>
+                <option value="Economics">📊 Economics</option>
+                <option value="Engineering">⚙️ Engineering</option>
+            </select>
+            <select id="statusFilter" class="form-input form-select filter-select">
+                <option value="">All Statuses</option>
+                <option value="done">✅ Done</option>
+                <option value="pending">⏳ Pending</option>
+                <option value="processing">⚙️ Processing</option>
+                <option value="error">❌ Error</option>
+            </select>
+            <select id="sortSelect" class="form-input form-select filter-select">
+                <option value="date-desc">🕐 Newest First</option>
+                <option value="date-asc">🕐 Oldest First</option>
+                <option value="title-asc">🔡 A → Z</option>
+                <option value="title-desc">🔡 Z → A</option>
+            </select>
+            <button class="btn btn-ghost btn-sm" id="starFilter" title="Show starred only">☆ Starred</button>
+        </div>
+
+        <% if (lectures.length===0) { %>
+            <div class="empty-state">
+                <div class="empty-icon">🎙️</div>
+                <h2>No lectures yet</h2>
+                <p>Record or upload your first lecture to get started.</p>
+                <a href="/" class="btn btn-primary">Record a Lecture</a>
+            </div>
+            <% } else { %>
+                <div class="lecture-grid" id="lectureGrid">
+                    <% lectures.forEach(function(lecture) { var words=(lecture.transcript||'').split(' ').filter(function(w){return w.length>0;}).length;
+      var readMin = Math.max(1, Math.ceil(words/200));
+    %>
+      <div class="lecture-card"
+           data-title="<%= lecture.title.toLowerCase() %>"
+           data-subject="<%= (lecture.subject||' General') %>"
+                        data-status="<%= lecture.status %>"
+                            data-starred="<%= lecture.starred ? 'true' : 'false' %>"
+                                data-date="<%= lecture.createdAt.getTime() %>"
+                                    data-titleraw="<%= lecture.title.toLowerCase() %>">
+
+                                        <!-- Subject cover strip -->
+                                        <div
+                                            class="card-cover subject-cover-<%= (lecture.subject||'General').toLowerCase().replace(/ /g,'-') %>">
+                                        </div>
+
+                                        <div class="card-body">
+                                            <div class="card-badges">
+                                                <span class="status-badge status-<%= lecture.status %>">
+                                                    <% var icons={pending:'⏳',processing:'⚙️',done:'✅',error:'❌'}; %>
+                                                        <%= icons[lecture.status] %>
+                                                            <%= lecture.status.charAt(0).toUpperCase()+lecture.status.slice(1)
+                                                                %>
+                                                </span>
+                                                <% if (lecture.subject && lecture.subject!=='General' ) { %>
+                                                    <span class="subject-badge">
+                                                        <%= lecture.subject %>
+                                                    </span>
+                                                    <% } %>
+                                                        <% if (lecture.difficulty) { %>
+                                                            <span
+                                                                class="difficulty-badge difficulty-<%= lecture.difficulty %>">
+                                                                <%= lecture.difficulty %>
+                                                            </span>
+                                                            <% } %>
+                                            </div>
+
+                                            <div class="card-title-row">
+                                                <h3 class="card-title">
+                                                    <%= lecture.title %>
+                                                </h3>
+                                                <button class="star-btn <%= lecture.starred ? 'starred' : '' %>"
+                                                    data-id="<%= lecture._id %>"
+                                                    title="<%= lecture.starred?'Unstar':'Star' %> lecture">
+                                                    <%= lecture.starred ? '⭐' : '☆' %>
+                                                </button>
+                                            </div>
+
+                                            <p class="card-date">
+                                                <%= new
+                                                    Date(lecture.createdAt).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
+                                                    %>
+                                                    <% if (words> 0) { %> &nbsp;·&nbsp; ⏱️ ~<%= readMin %> min<% } %>
+                                                                <% if (lecture.language && lecture.language!=='en' ) {
+                                                                    %> &nbsp;·&nbsp; 🌐 <%=
+                                                                        lecture.language.toUpperCase() %>
+                                                                        <% } %>
+                                            </p>
+                                            <% if (lecture.summary) { %>
+                                                <p class="card-preview">
+                                                    <%= lecture.summary.substring(0,110) %>…
+                                                </p>
+                                                <% } %>
+                                        </div>
+
+                                        <div class="card-actions">
+                                            <% if (lecture.status==='done' ) { %>
+                                                <a href="/lectures/<%= lecture._id %>"
+                                                    class="btn btn-primary btn-sm">👁️ View Results</a>
+                                                <% } else if (lecture.status==='processing' ) { %>
+                                                    <button class="btn btn-secondary btn-sm"
+                                                        id="proc-<%= lecture._id %>" disabled>⚙️ Processing…</button>
+                                                    <% } else { %>
+                                                        <form action="/process-lecture/<%= lecture._id %>" method="POST"
+                                                            style="display:inline;"
+                                                            onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Processing…';">
+                                                            <button type="submit" class="btn btn-accent btn-sm">🤖
+                                                                Process</button>
+                                                        </form>
+                                                        <% } %>
+                                                            <form action="/delete-lecture/<%= lecture._id %>"
+                                                                method="POST" style="display:inline;"
+                                                                onsubmit="return confirm('Permanently delete this lecture?');">
+                                                                <button type="submit"
+                                                                    class="btn btn-danger btn-sm">🗑️</button>
+                                                            </form>
+                                        </div>
+                </div>
+                <% }); %>
+                    </div>
+                    <div id="noResults" style="display:none;" class="empty-state">
+                        <div class="empty-icon">🔍</div>
+                        <h2>No lectures found</h2>
+                        <p>Try different filters.</p>
+                    </div>
+                    <% } %>
+
+                        <script>
+                            (function () {
+                                // ── Toast utility ─────────────────────────────────────────
+                                function toast(msg, type) {
+                                    var tc = document.getElementById('toastContainer'); if (!tc) return;
+                                    var t = document.createElement('div'); t.className = 'toast toast-' + (type || 'info'); t.textContent = msg;
+                                    tc.appendChild(t); setTimeout(function () { t.classList.add('toast-show'); }, 10);
+                                    setTimeout(function () { t.classList.remove('toast-show'); setTimeout(function () { t.remove(); }, 300); }, 3000);
+                                }
+                                window.showToast = toast;
+
+                                // ── Star toggle ───────────────────────────────────────────
+                                document.querySelectorAll('.star-btn').forEach(function (btn) {
+                                    btn.addEventListener('click', function (e) {
+                                        e.stopPropagation();
+                                        var id = btn.getAttribute('data-id');
+                                        fetch('/api/star/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+                                            .then(function (r) { return r.json(); })
+                                            .then(function (data) {
+                                                var card = btn.closest('.lecture-card');
+                                                if (data.starred) { btn.textContent = '⭐'; btn.classList.add('starred'); card.setAttribute('data-starred', 'true'); toast('⭐ Starred!', 'success'); }
+                                                else { btn.textContent = '☆'; btn.classList.remove('starred'); card.setAttribute('data-starred', 'false'); toast('Unstarred', 'info'); }
+                                            }).catch(function () { toast('Could not star', 'error'); });
+                                    });
+                                });
+
+                                // ── Sort + Filter ─────────────────────────────────────────
+                                var grid = document.getElementById('lectureGrid');
+                                var cards = grid ? Array.from(grid.querySelectorAll('.lecture-card')) : [];
+                                var noRes = document.getElementById('noResults');
+                                var searchInput = document.getElementById('searchInput');
+                                var subjectFilter = document.getElementById('subjectFilter');
+                                var statusFilter = document.getElementById('statusFilter');
+                                var sortSelect = document.getElementById('sortSelect');
+                                var starFilter = document.getElementById('starFilter');
+                                var starOnly = false;
+
+                                if (starFilter) starFilter.addEventListener('click', function () {
+                                    starOnly = !starOnly; starFilter.textContent = starOnly ? '⭐ Starred' : '☆ Starred';
+                                    starFilter.classList.toggle('btn-accent', starOnly); applyAll();
+                                });
+
+                                function applyAll() {
+                                    if (!grid) return;
+                                    var q = searchInput ? searchInput.value.toLowerCase() : '';
+                                    var subj = subjectFilter ? subjectFilter.value : '';
+                                    var stat = statusFilter ? statusFilter.value : '';
+                                    // Filter
+                                    var visible = cards.filter(function (c) {
+                                        if (starOnly && c.dataset.starred !== 'true') return false;
+                                        if (q && !c.dataset.title.includes(q)) return false;
+                                        if (subj && c.dataset.subject !== subj) return false;
+                                        if (stat && c.dataset.status !== stat) return false;
+                                        return true;
+                                    });
+                                    cards.forEach(function (c) { c.style.display = 'none'; });
+                                    // Sort
+                                    var sort = sortSelect ? sortSelect.value : 'date-desc';
+                                    visible.sort(function (a, b) {
+                                        if (sort === 'date-asc') return Number(a.dataset.date) - Number(b.dataset.date);
+                                        if (sort === 'date-desc') return Number(b.dataset.date) - Number(a.dataset.date);
+                                        if (sort === 'title-asc') return a.dataset.titleraw.localeCompare(b.dataset.titleraw);
+                                        if (sort === 'title-desc') return b.dataset.titleraw.localeCompare(a.dataset.titleraw);
+                                        return 0;
+                                    });
+                                    visible.forEach(function (c) { c.style.display = ''; grid.appendChild(c); });
+                                    if (noRes) noRes.style.display = visible.length === 0 ? 'block' : 'none';
+                                }
+
+                                if (searchInput) searchInput.addEventListener('input', applyAll);
+                                if (subjectFilter) subjectFilter.addEventListener('change', applyAll);
+                                if (statusFilter) statusFilter.addEventListener('change', applyAll);
+                                if (sortSelect) sortSelect.addEventListener('change', applyAll);
+
+                                // ── Status Polling ────────────────────────────────────────
+                                var processingIds = [];
+                                cards.forEach(function (card) {
+                                    if (card.dataset.status === 'processing') {
+                                        var btn = card.querySelector('[id^="proc-"]');
+                                        if (btn) processingIds.push({ id: btn.id.replace('proc-', ''), card: card, btn: btn });
+                                    }
+                                });
+                                if (processingIds.length > 0) {
+                                    var iv = setInterval(function () {
+                                        processingIds.forEach(function (item, i) {
+                                            fetch('/api/lecture-status/' + item.id).then(function (r) { return r.json(); }).then(function (d) {
+                                                if (d.status === 'done') { clearInterval(iv); toast('✅ Processing complete!', 'success'); window.location.reload(); }
+                                                else if (d.status === 'error') { item.btn.textContent = '❌ Failed'; item.btn.disabled = false; processingIds.splice(i, 1); }
+                                            }).catch(function () { });
+                                        });
+                                        if (processingIds.length === 0) clearInterval(iv);
+                                    }, 3000);
+                                }
+                            })();
+                        </script>
+
+                <!-- ── Device Manager Modal ───────────────────────────────── -->
+                <div id="deviceModal" class="modal-overlay" style="display: none;">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h2 style="font-size:1.25rem; font-weight:600; display:flex; align-items:center; gap:0.5rem; margin:0;"><span style="font-size:1.5rem;">🎙️</span> Smart Mic</h2>
+                            <button id="closeDeviceMgrBtn" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:1.75rem;padding:0 0.5rem;">&times;</button>
+                        </div>
+                        <div class="modal-body" style="padding-top:1.5rem;">
+                            <!-- Status banner -->
+                            <div id="deviceStatusBanner" class="device-status-banner offline">
+                                <span class="status-dot"></span>
+                                <span id="deviceStatusText" style="font-weight:500;">Device Offline</span>
+                                <span id="deviceLastPing" style="margin-left:auto; font-size:0.8rem; color:inherit; opacity:0.8;">Waiting for signal...</span>
+                            </div>
+
+                            <p style="margin: 1.5rem 0; font-size: 0.95rem; color: var(--text-secondary); line-height: 1.5;">
+                                Power on your ESP32 Smart Mic. It will automatically connect to WiFi and report its status here.
+                            </p>
+
+                            <!-- Configuration Details -->
+                            <div class="config-box">
+                                <h4 style="margin:0 0 0.75rem 0; font-size:0.8rem; text-transform:uppercase; letter-spacing:1px; color:var(--text-muted); font-weight:600;">Pairing Info</h4>
+                                <p style="font-size:0.85rem; margin-bottom:1.25rem; color:var(--text-secondary);">Copy these values into your <code>smart_mic.ino</code> firmware:</p>
+                                
+                                <div style="display:flex; flex-direction:column; gap:1rem;">
+                                    <div>
+                                        <label style="display:block; font-size:0.75rem; color:var(--text-muted); margin-bottom:4px; font-weight:500;">SERVER_URL</label>
+                                        <div class="code-snippet-wrap">
+                                            <code id="configServerUrl">http://...</code>
+                                            <button class="btn btn-ghost btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('configServerUrl').innerText);toast('Copied URL', 'success')">Copy</button>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label style="display:block; font-size:0.75rem; color:var(--text-muted); margin-bottom:4px; font-weight:500;">API_SECRET</label>
+                                        <div class="code-snippet-wrap">
+                                            <code id="configApiKey">Loading...</code>
+                                            <button class="btn btn-ghost btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('configApiKey').innerText);toast('Copied API Key', 'success')">Copy</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <script>
+                    // Device Manager Logic
+                    (function() {
+                        const modal = document.getElementById('deviceModal');
+                        const openBtn = document.getElementById('openDeviceMgrBtn');
+                        const closeBtn = document.getElementById('closeDeviceMgrBtn');
+                        const statusBanner = document.getElementById('deviceStatusBanner');
+                        const statusText = document.getElementById('deviceStatusText');
+                        const lastPingText = document.getElementById('deviceLastPing');
+                        const configKey = document.getElementById('configApiKey');
+                        const configUrl = document.getElementById('configServerUrl');
+                        let pollInterval = null;
+
+                        // Set current host as server URL
+                        if (configUrl) configUrl.innerText = window.location.origin;
+
+                        function fetchStatus() {
+                            fetch('/api/device/status')
+                                .then(r => r.json())
+                                .then(data => {
+                                    if (data.online) {
+                                        statusBanner.className = 'device-status-banner online';
+                                        statusText.innerText = 'Device Online';
+                                    } else {
+                                        statusBanner.className = 'device-status-banner offline';
+                                        statusText.innerText = 'Device Offline';
+                                    }
+                                    
+                                    if (data.lastPing === 0) {
+                                        lastPingText.innerText = 'Never seen';
+                                    } else {
+                                        const secAgo = Math.floor((Date.now() - data.lastPing) / 1000);
+                                        lastPingText.innerText = `Seen ${secAgo}s ago`;
+                                    }
+
+                                    if (data.apiKey) configKey.innerText = data.apiKey;
+                                    else configKey.innerText = '(No API Key required)';
+                                })
+                                .catch(err => console.error('Status fetch error', err));
+                        }
+
+                        if (openBtn && modal) {
+                            openBtn.addEventListener('click', () => {
+                                modal.style.display = 'flex';
+                                requestAnimationFrame(() => modal.classList.add('show'));
+                                fetchStatus();
+                                pollInterval = setInterval(fetchStatus, 5000); // Polling every 5s while open
+                            });
+                        }
+                        
+                        function closeModal() {
+                            modal.classList.remove('show');
+                            setTimeout(() => { modal.style.display = 'none'; }, 200);
+                            if (pollInterval) clearInterval(pollInterval);
+                        }
+
+                        if (closeBtn) closeBtn.addEventListener('click', closeModal);
+                        
+                        // Close on backdrop click
+                        window.addEventListener('click', (e) => {
+                            if (e.target === modal) closeModal();
+                        });
+                    })();
+                </script>
+
+                <!-- ── Real-time Socket.io updates ───────────────────────── -->
+                <script>
+                (function() {
+                    var socket = io();
+
+                    function toast(msg, type) {
+                        var tc = document.getElementById('toastContainer'); if (!tc) return;
+                        var t = document.createElement('div'); t.className = 'toast toast-' + (type || 'info'); t.textContent = msg;
+                        tc.appendChild(t); setTimeout(function () { t.classList.add('toast-show'); }, 10);
+                        setTimeout(function () { t.classList.remove('toast-show'); setTimeout(function () { t.remove(); }, 300); }, 3500);
+                    }
+
+                    // New lecture arrived from Pi — show toast + badge
+                    socket.on('lecture:new', function(data) {
+                        toast('📡 Pi recording received: ' + data.title, 'info');
+                        // Update Pi panel if open
+                        var feed = document.getElementById('piFeed');
+                        if (feed) feed.innerHTML = '📡 <b>Received:</b> ' + data.title + '<br>⚙️ AI processing started...';
+                        var badge = document.getElementById('piPanelBadge');
+                        if (badge) { badge.className = 'device-status-banner'; badge.style.background='#7c3aed22'; badge.querySelector('span').textContent = '⚙️ Processing...'; }
+                    });
+
+                    // Status changed (processing / error)
+                    socket.on('lecture:status', function(data) {
+                        var btn = document.getElementById('proc-' + data.id);
+                        if (btn) {
+                            if (data.status === 'processing') btn.textContent = '⚙️ Processing…';
+                            if (data.status === 'error') { btn.textContent = '❌ Failed'; btn.disabled = false; }
+                        }
+                        if (data.status === 'error') toast('❌ Processing failed: ' + (data.title || ''), 'error');
+                    });
+
+                    // Processing done — reload to show new card
+                    socket.on('lecture:done', function(data) {
+                        toast('✅ Done: ' + data.title + ' — reloading…', 'success');
+                        var feed = document.getElementById('piFeed');
+                        if (feed) feed.innerHTML = '✅ <b>Done:</b> ' + data.title + '<br>🧠 ' + (data.summary ? data.summary.substring(0,120)+'…' : '');
+                        setTimeout(function() { window.location.reload(); }, 1500);
+                    });
+                })();
+                </script>
+
+                <!-- ── Raspberry Pi Panel Modal ───────────────────────────── -->
+                <div id="piModal" class="modal-overlay" style="display:none;">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h2 style="font-size:1.25rem;font-weight:600;display:flex;align-items:center;gap:0.5rem;margin:0;">
+                                <span style="font-size:1.5rem;">🍓</span> Raspberry Pi Status
+                            </h2>
+                            <button id="closePiPanelBtn" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:1.75rem;padding:0 0.5rem;">&times;</button>
+                        </div>
+                        <div class="modal-body" style="padding-top:1.25rem;">
+
+                            <div id="piPanelBadge" class="device-status-banner offline" style="margin-bottom:1rem;">
+                                <span class="status-dot"></span>
+                                <span id="piPanelStatusText" style="font-weight:500;">Waiting for Pi...</span>
+                            </div>
+
+                            <!-- Live feed -->
+                            <div id="piFeed" style="background:var(--bg-secondary);border-radius:8px;padding:0.75rem 1rem;font-size:0.83rem;color:var(--text-secondary);min-height:56px;line-height:1.8;margin-bottom:1rem;">
+                                Run the Python service on your Pi. Events will appear here in real-time.
+                            </div>
+
+                            <!-- Connection info -->
+                            <div class="config-box">
+                                <h4 style="margin:0 0 0.6rem 0;font-size:0.75rem;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);">Pi Setup</h4>
+                                <div style="display:flex;flex-direction:column;gap:0.75rem;">
+                                    <div>
+                                        <label style="font-size:0.72rem;color:var(--text-muted);">SERVER_URL (copy to Pi .env)</label>
+                                        <div class="code-snippet-wrap">
+                                            <code id="piModalUrl">http://...</code>
+                                            <button class="btn btn-ghost btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('piModalUrl').innerText);alert('Copied!')">Copy</button>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label style="font-size:0.72rem;color:var(--text-muted);">Upload Endpoint</label>
+                                        <div class="code-snippet-wrap"><code>POST /api/lecture/upload-live</code></div>
+                                    </div>
+                                    <div>
+                                        <label style="font-size:0.72rem;color:var(--text-muted);">Run on Pi</label>
+                                        <div class="code-snippet-wrap"><code>python3 raspberry_pi/lecture_service.py</code></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <p style="font-size:0.8rem;color:var(--text-muted);margin-top:1rem;line-height:1.6;">
+                                Hardware: INMP441 mic → Pi records → uploads here → Whisper STT → Groq AI → Socket.io → dashboard updates instantly → Pi OLED + speaker plays summary.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <script>
+                (function() {
+                    var piModal   = document.getElementById('piModal');
+                    var openBtn   = document.getElementById('openPiPanelBtn');
+                    var closeBtn  = document.getElementById('closePiPanelBtn');
+                    var piModalUrl = document.getElementById('piModalUrl');
+                    var piFeed    = document.getElementById('piFeed');
+                    var piBadge   = document.getElementById('piPanelBadge');
+                    var piBadgeText = document.getElementById('piPanelStatusText');
+
+                    if (piModalUrl) piModalUrl.innerText = window.location.origin;
+
+                    if (openBtn) openBtn.addEventListener('click', function() {
+                        piModal.style.display = 'flex';
+                        requestAnimationFrame(function() { piModal.classList.add('show'); });
+                    });
+
+                    function closeModal() {
+                        piModal.classList.remove('show');
+                        setTimeout(function() { piModal.style.display = 'none'; }, 200);
+                    }
+                    if (closeBtn) closeBtn.addEventListener('click', closeModal);
+                    window.addEventListener('click', function(e) { if (e.target === piModal) closeModal(); });
+
+                    // Socket events update the Pi panel too
+                    var sock = io();
+                    sock.on('lecture:new', function(d) {
+                        piBadge.className = 'device-status-banner'; piBadge.style.background='rgba(124,58,237,0.15)';
+                        piBadgeText.textContent = '⚙️ Processing: ' + d.title;
+                        piFeed.innerHTML = '📡 <b>Received from Pi:</b> ' + d.title + '<br>⚙️ Whisper + Groq AI running...';
+                    });
+                    sock.on('lecture:done', function(d) {
+                        piBadge.className = 'device-status-banner online'; piBadge.style.background='';
+                        piBadgeText.textContent = '✅ Done: ' + d.title;
+                        piFeed.innerHTML = '✅ <b>Complete:</b> ' + d.title + '<br>🧠 ' + (d.summary ? d.summary.substring(0,150)+'…' : '') + '<br><a href="/lectures" style="color:#7c3aed;font-weight:600;">View Results →</a>';
+                    });
+                    sock.on('lecture:status', function(d) {
+                        if (d.status === 'error') {
+                            piBadge.className = 'device-status-banner offline'; piBadge.style.background='';
+                            piBadgeText.textContent = '❌ Error';
+                            piFeed.innerHTML = '❌ Processing failed: ' + (d.title || '');
+                        }
+                    });
+                })();
+                </script>
+
+                        <%- include('partials/footer') %>

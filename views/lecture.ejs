@@ -1,0 +1,1047 @@
+<%# views/lecture.ejs — Full results page, wave 2 features %>
+    <%- include('partials/header') %>
+
+<!-- Reading Progress Bar -->
+<div id="readProgress"></div>
+
+        <!-- Toast container -->
+        <div id="toastContainer" class="toast-container"></div>
+
+        <% var lectureId=lecture._id.toString(); %>
+            <% var words=(lecture.transcript||'').split(' ').filter(function(w){return w.length>0;}).length; %>
+<% var readMin = Math.max(1, Math.ceil(words/200)); %>
+
+<!-- ── Page Header ──────────────────────────────────────────── -->
+<div class="page-header">
+  <div class="page-header-left">
+    <a href="/lectures" class="back-link">← Dashboard</a>
+    <h1 class="page-title"><%= lecture.title %></h1>
+    <div class="page-meta">
+      <% var statusIcons={pending:' ⏳',processing:'⚙️',done:'✅',error:'❌'}; %>
+                <span class="status-badge status-<%= lecture.status %>">
+                    <%= statusIcons[lecture.status] %>
+                        <%= lecture.status.charAt(0).toUpperCase()+lecture.status.slice(1) %>
+                </span>
+                <% if (lecture.subject) { %><span class="subject-badge">
+                        <%= lecture.subject %>
+                    </span>
+                    <% } %>
+                        <% if (lecture.difficulty) { %><span
+                                class="difficulty-badge difficulty-<%= lecture.difficulty %>">
+                                <%= lecture.difficulty %>
+                            </span>
+                            <% } %>
+                                <% if (words> 0) { %><span class="meta-date">⏱️ ~<%= readMin %> min read &nbsp;·&nbsp;
+                                            <%= words.toLocaleString() %> words</span>
+                                    <% } %>
+                                        <span class="meta-date">
+                                            <%= new
+                                                Date(lecture.createdAt).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})
+                                                %>
+                                        </span>
+                                        </div>
+                                        </div>
+                                        <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;">
+                                            <!-- Star -->
+                                            <button
+                                                class="btn btn-ghost btn-sm star-btn-detail <%= lecture.starred?'starred':'' %>"
+                                                id="starBtnDetail" title="Star this lecture">
+                                                <%= lecture.starred ? '⭐ Starred' : '☆ Star' %>
+                                            </button>
+                                            <% if (lecture.status==='done' ) { %>
+                                                <!-- ELI5 -->
+                                                <button class="btn btn-secondary btn-sm" id="eli5Btn">🧒 ELI5</button>
+                                                <!-- WhatsApp Share -->
+                                                <a class="btn btn-ghost btn-sm"
+                                                    href="https://wa.me/?text=<%= encodeURIComponent('📚 Lecture: ' + lecture.title + '\n\n' + (lecture.summary||'').substring(0,300) + '\n\n— LectureAI') %>"
+                                                    target="_blank" rel="noopener">📱 Share</a>
+                                                <!-- Export -->
+                                                <a href="/export-transcript/<%= lecture._id %>"
+                                                    class="btn btn-ghost btn-sm">⬇️ Transcript</a>
+                                                <a href="/export-lecture/<%= lecture._id %>"
+                                                    class="btn btn-ghost btn-sm">📂 JSON</a>
+                                                <!-- Study modes -->
+                                                <% if (lecture.flashcards && lecture.flashcards.length > 0) { %>
+                                                <a href="/flashcards/<%= lecture._id %>" class="btn btn-secondary btn-sm">🃏 Flashcards</a>
+                                                <% } %>
+                                                <% if (lecture.quiz && lecture.quiz.length > 0) { %>
+                                                <a href="/quiz/<%= lecture._id %>" class="btn btn-accent btn-sm">📝 Take Quiz</a>
+                                                <% } %>
+                                                <!-- Generate Video -->
+                                                <button class="btn btn-secondary btn-sm" id="genVideoBtn">🎬 Generate Video</button>
+                                                <!-- Structured Video -->
+                                                <button class="btn btn-secondary btn-sm" id="genStructuredVideoBtn">📊 Flowchart Video</button>
+                                                <!-- Print -->
+                                                <button class="btn btn-secondary btn-sm" onclick="window.print()">🖨️
+                                                    Print</button>
+                                                <% } %>
+                                                    <% if (lecture.status==='pending' ||lecture.status==='error' ) { %>
+                                                        <form action="/process-lecture/<%= lecture._id %>"
+                                                            method="POST">
+                                                            <button type="submit" class="btn btn-accent">🤖 Process with
+                                                                AI</button>
+                                                        </form>
+                                                        <% } %>
+                                                            <form action="/delete-lecture/<%= lecture._id %>"
+                                                                method="POST"
+                                                                onsubmit="return confirm('Permanently delete this lecture?');">
+                                                                <button type="submit" class="btn btn-danger">🗑️
+                                                                    Delete</button>
+                                                            </form>
+                                        </div>
+                                        </div>
+
+<!-- ── Sticky Tab Navigation ──────────────────────────────────── -->
+<% if (lecture.status === 'done') { %>
+<nav class="lecture-tabs" id="lectureTabs" aria-label="Lecture sections">
+  <div class="lecture-tabs-inner">
+    <button class="tab-btn tab-active" data-target="summaryCard">🧠 Summary</button>
+    <button class="tab-btn" data-target="conceptsCard">💡 Concepts</button>
+    <% if (lecture.flashcards && lecture.flashcards.length > 0) { %>
+    <button class="tab-btn" data-target="flashcardsSection">🃏 Flashcards</button>
+    <% } %>
+    <% if (lecture.quiz && lecture.quiz.length > 0) { %>
+    <button class="tab-btn" data-target="quizSection">📝 Quiz</button>
+    <% } %>
+    <% if (lecture.mindmap) { %>
+    <button class="tab-btn" data-target="mindmapCard">🗺️ Mind Map</button>
+    <% } %>
+    <button class="tab-btn" data-target="chatSection">💬 Chat</button>
+    <button class="tab-btn" data-target="notesSection">📝 Notes</button>
+    <button class="tab-btn" data-target="transcriptCard">📄 Transcript</button>
+  </div>
+</nav>
+<% } %>
+
+                                        <!-- ELI5 result panel (hidden by default) -->
+                                        <div id="eli5Panel" style="display:none;" class="eli5-panel">
+                                            <div class="result-header"><span class="result-icon">🧒</span>
+                                                <h2 class="result-title">Explain Like I'm 5</h2>
+                                                <button class="copy-btn" data-copy="eli5Text">📋 Copy</button>
+                                            </div>
+                                            <p id="eli5Text" class="summary-text"></p>
+                                        </div>
+
+                                        <!-- ── AI Video Panel ─────────────────────────────────────────── -->
+                                        <div id="videoPanel" style="display:none;" class="result-card result-card--wide">
+                                            <div class="result-header">
+                                                <span class="result-icon">🎬</span>
+                                                <h2 class="result-title">AI Summary Video</h2>
+                                            </div>
+                                            <!-- Generating state -->
+                                            <div id="videoGenerating" style="display:none; text-align:center; padding:2rem 0;">
+                                                <div class="spinner" style="margin:0 auto 1rem;"></div>
+                                                <p style="color:var(--text-secondary); font-size:.95rem;">Generating your video — this takes 3–8 minutes depending on hardware...</p>
+                                                <p id="videoGenStep" style="color:var(--text-muted); font-size:.82rem; margin-top:.5rem;"></p>
+                                            </div>
+                                            <!-- Error state -->
+                                            <div id="videoError" style="display:none; text-align:center; padding:1.5rem 0; color:#ef4444;">
+                                                <p id="videoErrorMsg"></p>
+                                                <button class="btn btn-secondary btn-sm" style="margin-top:.75rem;" onclick="startVideoGen()">🔄 Retry</button>
+                                            </div>
+                                            <!-- Video player -->
+                                            <div id="videoPlayer" style="display:none;">
+                                                <video id="lectureVideo" controls style="width:100%; border-radius:10px; margin-top:.5rem; background:#000;">
+                                                    Your browser does not support the video tag.
+                                                </video>
+                                                <div style="display:flex; gap:.75rem; margin-top:.75rem; flex-wrap:wrap;">
+                                                    <a id="videoDownloadBtn" href="#" download class="btn btn-ghost btn-sm">⬇️ Download MP4</a>
+                                                    <button class="btn btn-ghost btn-sm" onclick="startVideoGen()">🔄 Regenerate</button>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- ── Structured Flowchart Video Panel ──────────────────────── -->
+                                        <div id="svPanel" style="display:none;" class="result-card result-card--wide">
+                                            <div class="result-header">
+                                                <span class="result-icon">📊</span>
+                                                <h2 class="result-title">Flowchart Summary Video</h2>
+                                            </div>
+                                            <div id="svGenerating" style="display:none; text-align:center; padding:2rem 0;">
+                                                <div class="spinner" style="margin:0 auto 1rem;"></div>
+                                                <p style="color:var(--text-secondary); font-size:.95rem;">Building flowchart video — usually ready in 30–60 seconds...</p>
+                                                <p id="svGenStep" style="color:var(--text-muted); font-size:.82rem; margin-top:.5rem;"></p>
+                                            </div>
+                                            <div id="svError" style="display:none; text-align:center; padding:1.5rem 0; color:#ef4444;">
+                                                <p id="svErrorMsg"></p>
+                                                <button class="btn btn-secondary btn-sm" style="margin-top:.75rem;" onclick="startSVGen()">🔄 Retry</button>
+                                            </div>
+                                            <div id="svPlayer" style="display:none;">
+                                                <video id="svVideo" controls style="width:100%; border-radius:10px; margin-top:.5rem; background:#000;">
+                                                    Your browser does not support the video tag.
+                                                </video>
+                                                <div style="display:flex; gap:.75rem; margin-top:.75rem; flex-wrap:wrap;">
+                                                    <a id="svDownloadBtn" href="#" download class="btn btn-ghost btn-sm">⬇️ Download MP4</a>
+                                                    <button class="btn btn-ghost btn-sm" onclick="startSVGen()">🔄 Regenerate</button>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- ── Not processed yet ─────────────────────────────────────── -->
+                                        <% if (lecture.status !=='done' ) { %>
+                                            <div class="pending-state">
+                                                <% if (lecture.status==='processing' ) { %>
+                                                    <div class="spinner"></div>
+                                                    <h2>Processing…</h2>
+                                                    <p>AI is analyzing your audio.</p>
+                                                    <% } else if (lecture.status==='error' ) { %>
+                                                        <div class="empty-icon">❌</div>
+                                                        <h2>Processing Failed</h2>
+                                                        <p>Click "Process with AI" above to retry.</p>
+                                                        <% } else { %>
+                                                            <div class="empty-icon">⏳</div>
+                                                            <h2>Not Yet Processed</h2>
+                                                            <p>Click "Process with AI" to generate insights.</p>
+                                                            <% } %>
+                                            </div>
+                                            <% } else { %>
+
+                                                <div class="results-grid">
+
+                                                    <!-- 1. Summary -->
+                                                    <div class="result-card result-card--wide" id="summaryCard">
+                                                        <div class="result-header">
+                                                            <span class="result-icon">🧠</span>
+                                                            <h2 class="result-title">Lecture Summary</h2>
+                                                            <button class="copy-btn" data-copy="summaryText">📋
+                                                                Copy</button>
+                                                        </div>
+                                                        <p class="summary-text" id="summaryText">
+                                                            <%= lecture.summary %>
+                                                        </p>
+                                                    </div>
+
+                                                    <!-- 2. Key Concepts -->
+                                                    <div class="result-card" id="conceptsCard">
+                                                        <div class="result-header"><span class="result-icon">💡</span>
+                                                            <h2 class="result-title">Key Concepts</h2>
+                                                        </div>
+                                                        <div class="concepts-grid">
+                                                            <% if(lecture.keyConcepts&&lecture.keyConcepts.length>
+                                                                0){lecture.keyConcepts.forEach(function(c,i){ %>
+                                                                <div class="concept-chip"><span class="chip-num">
+                                                                        <%= i+1 %>
+                                                                    </span><span>
+                                                                        <%= c %>
+                                                                    </span></div>
+                                                                <% });} else { %>
+                                                                    <p class="muted-text">No concepts found.</p>
+                                                                    <% } %>
+                                                        </div>
+                                                    </div>
+
+                                                    <!-- 3. Key Formulas -->
+                                                    <div class="result-card">
+                                                        <div class="result-header">
+                                                            <span class="result-icon">🔬</span>
+                                                            <h2 class="result-title">Key Formulas</h2>
+                                                            <button class="copy-btn" data-copy="formulasText">📋
+                                                                Copy</button>
+                                                        </div>
+                                                        <ul class="formula-list" id="formulasText">
+                                                            <% if(lecture.keyFormulas&&lecture.keyFormulas.length>
+                                                                0){lecture.keyFormulas.forEach(function(f){ %>
+                                                                <li class="formula-item"><code
+                                                                        class="formula-code"><%= f %></code></li>
+                                                                <% });} else { %>
+                                                                    <p class="muted-text">No formulas found.</p>
+                                                                    <% } %>
+                                                        </ul>
+                                                    </div>
+
+                                                    <!-- 4. Glossary -->
+                                                    <% if(lecture.glossary&&lecture.glossary.length>0){ %>
+                                                        <div class="result-card">
+                                                            <div class="result-header"><span
+                                                                    class="result-icon">📖</span>
+                                                                <h2 class="result-title">Glossary</h2>
+                                                            </div>
+                                                            <div class="glossary-list">
+                                                                <% lecture.glossary.forEach(function(g){ %>
+                                                                    <div class="glossary-item">
+                                                                        <span class="glossary-term">
+                                                                            <%= g.term %>
+                                                                        </span>
+                                                                        <span class="glossary-def">
+                                                                            <%= g.definition %>
+                                                                        </span>
+                                                                    </div>
+                                                                    <% }); %>
+                                                            </div>
+                                                        </div>
+                                                        <% } %>
+
+                                                            <!-- 5. Action Items -->
+                                                            <% if(lecture.actionItems&&lecture.actionItems.length>0){ %>
+                                                                <div class="result-card">
+                                                                    <div class="result-header">
+                                                                        <span class="result-icon">📌</span>
+                                                                        <h2 class="result-title">Action Items</h2>
+                                                                        <button class="copy-btn"
+                                                                            data-copy="actionText">📋 Copy</button>
+                                                                    </div>
+                                                                    <ul class="action-list" id="actionText">
+                                                                        <% lecture.actionItems.forEach(function(item){
+                                                                            %>
+                                                                            <li class="action-item"><span
+                                                                                    class="action-check">☐</span><span>
+                                                                                    <%= item %>
+                                                                                </span></li>
+                                                                            <% }); %>
+                                                                    </ul>
+                                                                </div>
+                                                                <% } %>
+
+                                                                    <!-- 6. Related Topics -->
+                                                                    <%
+                                                                        if(lecture.relatedTopics&&lecture.relatedTopics.length>
+                                                                        0){ %>
+                                                                        <div class="result-card">
+                                                                            <div class="result-header"><span
+                                                                                    class="result-icon">🔗</span>
+                                                                                <h2 class="result-title">Related Topics
+                                                                                </h2>
+                                                                            </div>
+                                                                            <div class="concepts-grid">
+                                                                                <% lecture.relatedTopics.forEach(function(t){
+                                                                                    %>
+                                                                                    <div
+                                                                                        class="concept-chip related-chip">
+                                                                                        <span>
+                                                                                            <%= t %>
+                                                                                        </span></div>
+                                                                                    <% }); %>
+                                                                            </div>
+                                                                        </div>
+                                                                        <% } %>
+
+                                                                            <!-- 7. Mind Map -->
+                                                                            <% if(lecture.mindmap){ %>
+                                                                                <div
+                                                                                    class="result-card result-card--wide" id="mindmapCard">
+                                                                                    <div class="result-header"><span
+                                                                                            class="result-icon">🗺️</span>
+                                                                                        <h2 class="result-title">Mind
+                                                                                            Map</h2>
+                                                                                    </div>
+                                                                                    <div class="mindmap-container">
+                                                                                        <div class="mindmap"
+                                                                                            id="mindmapRoot"></div>
+                                                                                    </div>
+                                                                                    <script id="mindmapData"
+                                                                                        type="application/json"><%- JSON.stringify(lecture.mindmap) %></script>
+                                                                                </div>
+                                                                                <% } %>
+
+                                                                                    <!-- 8. Flashcards -->
+                                                                                    <%
+                                                                                        if(lecture.flashcards&&lecture.flashcards.length>
+                                                                                        0){ %>
+                                                                                        <div class="result-card result-card--wide"
+                                                                                            id="flashcardsSection">
+                                                                                            <div class="result-header">
+                                                                                                <span
+                                                                                                    class="result-icon">🃏</span>
+                                                                                                <h2
+                                                                                                    class="result-title">
+                                                                                                    Flashcards</h2>
+                                                                                                <span
+                                                                                                    class="card-counter"
+                                                                                                    id="flashCounter">1
+                                                                                                    / <%=
+                                                                                                        lecture.flashcards.length
+                                                                                                        %></span>
+                                                                                            </div>
+                                                                                            <div class="flashcard-wrap">
+                                                                                                <button
+                                                                                                    class="fc-nav fc-prev"
+                                                                                                    id="fcPrev">‹</button>
+                                                                                                <div
+                                                                                                    class="flashcard-viewport">
+                                                                                                    <% lecture.flashcards.forEach(function(fc,i){
+                                                                                                        %>
+                                                                                                        <div class="flashcard <%= i===0?'active':'' %>"
+                                                                                                            data-index="<%= i %>">
+                                                                                                            <div
+                                                                                                                class="flashcard-inner">
+                                                                                                                <div
+                                                                                                                    class="flashcard-front">
+                                                                                                                    <span
+                                                                                                                        class="fc-label">Question</span>
+                                                                                                                    <p>
+                                                                                                                        <%= fc.question
+                                                                                                                            %>
+                                                                                                                    </p>
+                                                                                                                    <span
+                                                                                                                        class="fc-hint">Click
+                                                                                                                        to
+                                                                                                                        flip</span>
+                                                                                                                </div>
+                                                                                                                <div
+                                                                                                                    class="flashcard-back">
+                                                                                                                    <span
+                                                                                                                        class="fc-label">Answer</span>
+                                                                                                                    <p>
+                                                                                                                        <%= fc.answer
+                                                                                                                            %>
+                                                                                                                    </p>
+                                                                                                                </div>
+                                                                                                            </div>
+                                                                                                        </div>
+                                                                                                        <% }); %>
+                                                                                                </div>
+                                                                                                <button
+                                                                                                    class="fc-nav fc-next"
+                                                                                                    id="fcNext">›</button>
+                                                                                            </div>
+                                                                                        </div>
+                                                                                        <% } %>
+
+                                                                                            <!-- 9. Quiz -->
+                                                                                            <%
+                                                                                                if(lecture.quiz&&lecture.quiz.length>
+                                                                                                0){ %>
+                                                                                                <div class="result-card result-card--wide"
+                                                                                                    id="quizSection">
+                                                                                                    <div
+                                                                                                        class="result-header">
+                                                                                                        <span
+                                                                                                            class="result-icon">📝</span>
+                                                                                                        <h2
+                                                                                                            class="result-title">
+                                                                                                            Quiz</h2>
+                                                                                                        <button
+                                                                                                            class="btn btn-ghost btn-sm"
+                                                                                                            id="resetQuiz">🔄
+                                                                                                            Reset</button>
+                                                                                                    </div>
+                                                                                                    <div class="quiz-list"
+                                                                                                        id="quizList">
+                                                                                                        <% lecture.quiz.forEach(function(q,qi){
+                                                                                                            %>
+                                                                                                            <div class="quiz-question"
+                                                                                                                data-answer="<%= q.answer %>">
+                                                                                                                <p
+                                                                                                                    class="quiz-q">
+                                                                                                                    <span
+                                                                                                                        class="quiz-num">
+                                                                                                                        <%= qi+1
+                                                                                                                            %>
+                                                                                                                    </span>
+                                                                                                                    <%= q.question
+                                                                                                                        %>
+                                                                                                                </p>
+                                                                                                                <div
+                                                                                                                    class="quiz-options">
+                                                                                                                    <% q.options.forEach(function(opt){
+                                                                                                                        %>
+                                                                                                                        <button
+                                                                                                                            class="quiz-option"
+                                                                                                                            data-opt="<%= opt %>">
+                                                                                                                            <%= opt
+                                                                                                                                %>
+                                                                                                                        </button>
+                                                                                                                        <% });
+                                                                                                                            %>
+                                                                                                                </div>
+                                                                                                                <p class="quiz-feedback"
+                                                                                                                    style="display:none;">
+                                                                                                                </p>
+                                                                                                            </div>
+                                                                                                            <% }); %>
+                                                                                                    </div>
+                                                                                                    <div class="quiz-score"
+                                                                                                        id="quizScore"
+                                                                                                        style="display:none;">
+                                                                                                    </div>
+                                                                                                </div>
+                                                                                                <% } %>
+
+                                                                                                    <!-- 10. Important Questions -->
+                                                                                                    <div
+                                                                                                        class="result-card result-card--wide">
+                                                                                                        <div
+                                                                                                            class="result-header">
+                                                                                                            <span
+                                                                                                                class="result-icon">❓</span>
+                                                                                                            <h2
+                                                                                                                class="result-title">
+                                                                                                                Important
+                                                                                                                Questions
+                                                                                                            </h2>
+                                                                                                            <button
+                                                                                                                class="copy-btn"
+                                                                                                                data-copy="questionsText">📋
+                                                                                                                Copy</button>
+                                                                                                        </div>
+                                                                                                        <ol class="questions-list"
+                                                                                                            id="questionsText">
+                                                                                                            <%
+                                                                                                                if(lecture.questions&&lecture.questions.length>
+                                                                                                                0){lecture.questions.forEach(function(q){
+                                                                                                                %>
+                                                                                                                <li
+                                                                                                                    class="question-item">
+                                                                                                                    <%= q
+                                                                                                                        %>
+                                                                                                                </li>
+                                                                                                                <% });}
+                                                                                                                    else
+                                                                                                                    { %>
+                                                                                                                    <p
+                                                                                                                        class="muted-text">
+                                                                                                                        No
+                                                                                                                        questions
+                                                                                                                        extracted.
+                                                                                                                    </p>
+                                                                                                                    <% }
+                                                                                                                        %>
+                                                                                                        </ol>
+                                                                                                    </div>
+
+                                                                                                    <!-- 11. Chat with Lecture -->
+                                                                                                    <div class="result-card result-card--wide"
+                                                                                                        id="chatSection">
+                                                                                                        <div
+                                                                                                            class="result-header">
+                                                                                                            <span
+                                                                                                                class="result-icon">💬</span>
+                                                                                                            <h2
+                                                                                                                class="result-title">
+                                                                                                                Chat
+                                                                                                                with
+                                                                                                                this
+                                                                                                                Lecture
+                                                                                                            </h2>
+                                                                                                        </div>
+                                                                                                        <div class="chat-messages"
+                                                                                                            id="chatMessages">
+                                                                                                            <div
+                                                                                                                class="chat-msg chat-msg--ai">
+                                                                                                                <span
+                                                                                                                    class="chat-avatar">🤖</span>
+                                                                                                                <p>Hi!
+                                                                                                                    I've
+                                                                                                                    analyzed
+                                                                                                                    this
+                                                                                                                    lecture.
+                                                                                                                    Ask
+                                                                                                                    me
+                                                                                                                    anything
+                                                                                                                    about
+                                                                                                                    it.
+                                                                                                                </p>
+                                                                                                            </div>
+                                                                                                        </div>
+                                                                                                        <!-- Suggested prompt chips -->
+                                                                                                        <div class="chat-chips" id="chatChips">
+                                                                                                          <button class="chat-chip" type="button">📋 Summarise in 3 bullet points</button>
+                                                                                                          <button class="chat-chip" type="button">🔑 What are the key takeaways?</button>
+                                                                                                          <button class="chat-chip" type="button">🤔 Give me a real-world analogy</button>
+                                                                                                          <button class="chat-chip" type="button">❓ What are the most important concepts?</button>
+                                                                                                          <button class="chat-chip" type="button">📖 Explain this to a beginner</button>
+                                                                                                        </div>
+                                                                                                        <div
+                                                                                                            class="chat-input-wrap">
+                                                                                                            <input
+                                                                                                                type="text"
+                                                                                                                id="chatInput"
+                                                                                                                class="form-input"
+                                                                                                                placeholder="Ask a question about this lecture… (Enter to send)" />
+                                                                                                            <button
+                                                                                                                class="btn btn-primary"
+                                                                                                                id="chatSendBtn">Send</button>
+                                                                                                        </div>
+                                                                                                    </div>
+
+                                                                                                    <!-- 12. Personal Notes -->
+                                                                                                    <div class="result-card result-card--wide"
+                                                                                                        id="notesSection">
+                                                                                                        <div
+                                                                                                            class="result-header">
+                                                                                                            <span
+                                                                                                                class="result-icon">📝</span>
+                                                                                                            <h2
+                                                                                                                class="result-title">
+                                                                                                                My Notes
+                                                                                                            </h2>
+                                                                                                            <span
+                                                                                                                class="notes-saved-indicator"
+                                                                                                                id="notesSaved"></span>
+                                                                                                        </div>
+                                                                                                        <textarea
+                                                                                                            class="notes-textarea"
+                                                                                                            id="notesArea"
+                                                                                                            placeholder="Write your personal notes, reflections, or key takeaways here…"><%= lecture.notes || '' %></textarea>
+                                                                                                    </div>
+
+                                                                                                    <!-- 13. Audio Player -->
+                                                                                                    <div
+                                                                                                        class="result-card result-card--wide">
+                                                                                                        <div
+                                                                                                            class="result-header">
+                                                                                                            <span
+                                                                                                                class="result-icon">🎵</span>
+                                                                                                            <h2
+                                                                                                                class="result-title">
+                                                                                                                Original
+                                                                                                                Audio
+                                                                                                            </h2>
+                                                                                                        </div>
+                                                                                                        <audio controls
+                                                                                                            class="audio-player"
+                                                                                                            id="audioPlayer">
+                                                                                                            <source
+                                                                                                                src="/<%= lecture.audioPath.replace(/\\/g,'/') %>" />
+                                                                                                        </audio>
+                                                                                                    </div>
+
+                                                    <!-- 14. Full Transcript -->
+                                                    <% if (lecture.transcript) { %>
+                                                    <div class="result-card result-card--wide" id="transcriptCard">
+                                                      <div class="result-header">
+                                                        <span class="result-icon">📄</span>
+                                                        <h2 class="result-title">Full Transcript</h2>
+                                                        <button class="highlight-toggle-btn" id="highlightToggleBtn" title="Highlight key concepts">✨ Highlight Keywords</button>
+                                                      </div>
+                                                      <button class="transcript-toggle-btn" id="transcriptToggleBtn">
+                                                        <span id="transcriptToggleIcon">▶</span> Show Transcript
+                                                      </button>
+                                                      <div class="transcript-body" id="transcriptBody">
+                                                        <div class="transcript-text" id="transcriptText"><%= lecture.transcript %></div>
+                                                      </div>
+                                                    </div>
+                                                    <% } %>
+
+                                                </div><!-- /.results-grid -->
+                                                <% } %>
+
+                                                    <!-- ── Keyboard shortcuts hint ──────────────────────────────── -->
+                                                    <div class="shortcuts-hint" id="shortcutsHint">
+                                                        <span>⌨️ Shortcuts: <kbd>F</kbd> Flashcards&nbsp; <kbd>Q</kbd>
+                                                            Quiz&nbsp; <kbd>C</kbd> Chat&nbsp; <kbd>N</kbd> Notes&nbsp;
+                                                            <kbd>P</kbd> Print</span>
+                                                    </div>
+
+                                                    <script>
+                                                        (function () {
+                                                            var lectureId = '<%= lecture._id %>';
+
+                                                            // ── Toast ────────────────────────────────────────────────
+                                                            function toast(msg, type) {
+                                                                var tc = document.getElementById('toastContainer'); if (!tc) return;
+                                                                var t = document.createElement('div'); t.className = 'toast toast-' + (type || 'info'); t.textContent = msg;
+                                                                tc.appendChild(t); setTimeout(function () { t.classList.add('toast-show'); }, 10);
+                                                                setTimeout(function () { t.classList.remove('toast-show'); setTimeout(function () { t.remove(); }, 300); }, 3000);
+                                                            }
+
+                                                            // ── Star ─────────────────────────────────────────────────
+                                                            var starBtn = document.getElementById('starBtnDetail');
+                                                            if (starBtn) starBtn.addEventListener('click', function () {
+                                                                fetch('/api/star/' + lectureId, { method: 'POST' }).then(function (r) { return r.json(); }).then(function (d) {
+                                                                    if (d.starred) { starBtn.textContent = '⭐ Starred'; starBtn.classList.add('starred'); toast('⭐ Starred!', 'success'); }
+                                                                    else { starBtn.textContent = '☆ Star'; starBtn.classList.remove('starred'); toast('Unstarred', 'info'); }
+                                                                });
+                                                            });
+
+                                                            // ── ELI5 ─────────────────────────────────────────────────
+                                                            var eli5Btn = document.getElementById('eli5Btn');
+                                                            var eli5Panel = document.getElementById('eli5Panel');
+                                                            var eli5Text = document.getElementById('eli5Text');
+                                                            if (eli5Btn) eli5Btn.addEventListener('click', function () {
+                                                                eli5Btn.disabled = true; eli5Btn.textContent = '🧒 Loading…';
+                                                                fetch('/api/explain-simple/' + lectureId, { method: 'POST' }).then(function (r) { return r.json(); }).then(function (d) {
+                                                                    eli5Text.textContent = d.explanation || d.error; eli5Panel.style.display = 'block';
+                                                                    eli5Panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                                                    eli5Btn.textContent = '🧒 ELI5'; eli5Btn.disabled = false; toast('🧒 Simplified explanation ready!', 'success');
+                                                                }).catch(function () { eli5Btn.disabled = false; eli5Btn.textContent = '🧒 ELI5'; });
+                                                            });
+
+                                                            // ── AI Video Generation ───────────────────────────────────
+                                                            var genVideoBtn = document.getElementById('genVideoBtn');
+                                                            var videoPanel      = document.getElementById('videoPanel');
+                                                            var videoGenerating = document.getElementById('videoGenerating');
+                                                            var videoError      = document.getElementById('videoError');
+                                                            var videoErrorMsg   = document.getElementById('videoErrorMsg');
+                                                            var videoPlayer     = document.getElementById('videoPlayer');
+                                                            var lectureVideo    = document.getElementById('lectureVideo');
+                                                            var videoDownload   = document.getElementById('videoDownloadBtn');
+                                                            var videoGenStep    = document.getElementById('videoGenStep');
+                                                            var videoPollTimer  = null;
+
+                                                            function showVideoState(state, extra) {
+                                                                videoGenerating.style.display = 'none';
+                                                                videoError.style.display      = 'none';
+                                                                videoPlayer.style.display     = 'none';
+                                                                if (state === 'generating') { videoGenerating.style.display = 'block'; }
+                                                                if (state === 'error')      { videoError.style.display = 'block'; videoErrorMsg.textContent = extra || 'Generation failed.'; }
+                                                                if (state === 'done')       {
+                                                                    videoPlayer.style.display = 'block';
+                                                                    lectureVideo.src = extra;
+                                                                    videoDownload.href = extra;
+                                                                }
+                                                            }
+
+                                                            function pollVideoStatus() {
+                                                                fetch('/api/video-status/<%= lectureId %>')
+                                                                    .then(function(r){ return r.json(); })
+                                                                    .then(function(d){
+                                                                        if (d.videoStatus === 'done' && d.videoUrl) {
+                                                                            clearInterval(videoPollTimer);
+                                                                            genVideoBtn.disabled = false;
+                                                                            genVideoBtn.textContent = '🎬 Generate Video';
+                                                                            showVideoState('done', d.videoUrl);
+                                                                            toast('🎬 Video ready!', 'success');
+                                                                        } else if (d.videoStatus === 'error') {
+                                                                            clearInterval(videoPollTimer);
+                                                                            genVideoBtn.disabled = false;
+                                                                            genVideoBtn.textContent = '🎬 Generate Video';
+                                                                            showVideoState('error', 'Video generation failed. Check server logs.');
+                                                                            toast('❌ Video generation failed', 'error');
+                                                                        } else if (d.videoStatus === 'generating') {
+                                                                            var steps = ['Generating scenes with LLaMA...','Loading Stable Diffusion...','Generating images...','Creating narration audio...','Assembling video...'];
+                                                                            videoGenStep.textContent = steps[Math.floor(Date.now()/8000) % steps.length];
+                                                                        }
+                                                                    }).catch(function(){});
+                                                            }
+
+                                                            window.startVideoGen = function() {
+                                                                videoPanel.style.display = 'block';
+                                                                showVideoState('generating');
+                                                                genVideoBtn.disabled = true;
+                                                                genVideoBtn.textContent = '🎬 Generating…';
+                                                                videoPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+                                                                fetch('/api/generate-video/<%= lectureId %>', { method: 'POST' })
+                                                                    .then(function(r){ return r.json(); })
+                                                                    .then(function(d){
+                                                                        if (d.error) {
+                                                                            showVideoState('error', d.error);
+                                                                            genVideoBtn.disabled = false;
+                                                                            genVideoBtn.textContent = '🎬 Generate Video';
+                                                                            return;
+                                                                        }
+                                                                        // Poll every 10s
+                                                                        if (videoPollTimer) clearInterval(videoPollTimer);
+                                                                        videoPollTimer = setInterval(pollVideoStatus, 10000);
+                                                                    })
+                                                                    .catch(function(){ showVideoState('error', 'Network error.'); genVideoBtn.disabled = false; genVideoBtn.textContent = '🎬 Generate Video'; });
+                                                            };
+
+                                                            if (genVideoBtn) genVideoBtn.addEventListener('click', function() { startVideoGen(); });
+
+                                                            // Auto-restore if video already exists
+                                                            (function(){
+                                                                fetch('/api/video-status/<%= lectureId %>')
+                                                                    .then(function(r){ return r.json(); })
+                                                                    .then(function(d){
+                                                                        if (d.videoStatus === 'done' && d.videoUrl) {
+                                                                            videoPanel.style.display = 'block';
+                                                                            showVideoState('done', d.videoUrl);
+                                                                        } else if (d.videoStatus === 'generating') {
+                                                                            videoPanel.style.display = 'block';
+                                                                            showVideoState('generating');
+                                                                            genVideoBtn.disabled = true;
+                                                                            genVideoBtn.textContent = '🎬 Generating…';
+                                                                            videoPollTimer = setInterval(pollVideoStatus, 10000);
+                                                                        }
+                                                                    }).catch(function(){});
+                                                            })();
+
+                                                            // ── Copy buttons ─────────────────────────────────────────
+                                                            document.querySelectorAll('.copy-btn').forEach(function (btn) {
+                                                                btn.addEventListener('click', function () {
+                                                                    var el = document.getElementById(btn.getAttribute('data-copy')); if (!el) return;
+                                                                    navigator.clipboard.writeText(el.innerText || el.textContent).then(function () {
+                                                                        var orig = btn.textContent; btn.textContent = '✅ Copied!'; toast('Copied to clipboard!', 'success');
+                                                                        setTimeout(function () { btn.textContent = orig; }, 2000);
+                                                                    });
+                                                                });
+                                                            });
+
+                                                            // ── Action items checkboxes ───────────────────────────────
+                                                            document.querySelectorAll('.action-item').forEach(function (item) {
+                                                                var check = item.querySelector('.action-check');
+                                                                if (check) item.addEventListener('click', function () {
+                                                                    var done = item.classList.toggle('action-done');
+                                                                    check.textContent = done ? '☑' : '☐';
+                                                                });
+                                                            });
+
+                                                            // ── Mind Map ─────────────────────────────────────────────
+                                                            var mapEl = document.getElementById('mindmapRoot'), dataEl = document.getElementById('mindmapData');
+                                                            if (mapEl && dataEl) {
+                                                                var mm; try { mm = JSON.parse(dataEl.textContent); } catch (e) { mm = null; }
+                                                                if (mm) {
+                                                                    function buildNode(n, d) {
+                                                                        var w = document.createElement('div'); w.className = 'mm-node-wrap mm-depth-' + d;
+                                                                        var b = document.createElement('div'); b.className = d === 0 ? 'mm-node mm-root' : 'mm-node'; b.textContent = n.topic || ''; w.appendChild(b);
+                                                                        if (n.subtopics && n.subtopics.length) { var c = document.createElement('div'); c.className = 'mm-children'; n.subtopics.forEach(function (s) { c.appendChild(buildNode(s, d + 1)); }); w.appendChild(c); }
+                                                                        return w;
+                                                                    }
+                                                                    mapEl.appendChild(buildNode(mm, 0));
+                                                                }
+                                                            }
+
+                                                            // ── Flashcards ────────────────────────────────────────────
+                                                            var fcCards = Array.from(document.querySelectorAll('.flashcard'));
+                                                            var fcCounter = document.getElementById('flashCounter'); var fcIdx = 0;
+                                                            function showFC(i) { fcCards.forEach(function (c) { c.classList.remove('active'); c.querySelector('.flashcard-inner').classList.remove('flipped'); }); if (fcCards[i]) fcCards[i].classList.add('active'); if (fcCounter) fcCounter.textContent = (i + 1) + ' / ' + fcCards.length; }
+                                                            fcCards.forEach(function (c) { c.addEventListener('click', function () { c.querySelector('.flashcard-inner').classList.toggle('flipped'); }); });
+                                                            var fp = document.getElementById('fcPrev'), fn = document.getElementById('fcNext');
+                                                            if (fp) fp.addEventListener('click', function () { fcIdx = Math.max(0, fcIdx - 1); showFC(fcIdx); });
+                                                            if (fn) fn.addEventListener('click', function () { fcIdx = Math.min(fcCards.length - 1, fcIdx + 1); showFC(fcIdx); });
+
+                                                            // ── Quiz ──────────────────────────────────────────────────
+                                                            var qqs = Array.from(document.querySelectorAll('.quiz-question')); var qScore = document.getElementById('quizScore'); var answered = 0;
+                                                            qqs.forEach(function (qq) {
+                                                                var opts = qq.querySelectorAll('.quiz-option'), correct = qq.getAttribute('data-answer'), fb = qq.querySelector('.quiz-feedback');
+                                                                opts.forEach(function (o) {
+                                                                    o.addEventListener('click', function () {
+                                                                        if (qq.classList.contains('answered')) return; qq.classList.add('answered'); answered++;
+                                                                        if (o.getAttribute('data-opt') === correct) { o.classList.add('correct'); fb.textContent = '✅ Correct!'; fb.style.color = '#4ade80'; }
+                                                                        else { o.classList.add('wrong'); fb.textContent = '❌ Answer: ' + correct; fb.style.color = '#f87171'; opts.forEach(function (x) { if (x.getAttribute('data-opt') === correct) x.classList.add('correct'); }); }
+                                                                        fb.style.display = 'block';
+                                                                        if (answered === qqs.length && qScore) { var c = document.querySelectorAll('.quiz-option.correct').length; qScore.style.display = 'block'; qScore.textContent = 'Score: ' + c + ' / ' + qqs.length + ' correct 🎉'; if (c === qqs.length) toast('Perfect score! 🎉', 'success'); }
+                                                                    });
+                                                                });
+                                                            });
+                                                            var rq = document.getElementById('resetQuiz');
+                                                            if (rq) rq.addEventListener('click', function () { answered = 0; qqs.forEach(function (qq) { qq.classList.remove('answered'); qq.querySelectorAll('.quiz-option').forEach(function (o) { o.classList.remove('correct', 'wrong'); }); var fb = qq.querySelector('.quiz-feedback'); if (fb) fb.style.display = 'none'; }); if (qScore) qScore.style.display = 'none'; });
+
+                                                            // ── Chat ──────────────────────────────────────────────────
+                                                            var chatInput = document.getElementById('chatInput'), chatSend = document.getElementById('chatSendBtn'), chatMsgs = document.getElementById('chatMessages');
+                                                            function addMsg(t, who) { var d = document.createElement('div'); d.className = 'chat-msg chat-msg--' + who; var a = document.createElement('span'); a.className = 'chat-avatar'; a.textContent = who === 'user' ? '👤' : '🤖'; var p = document.createElement('p'); p.textContent = t; d.appendChild(a); d.appendChild(p); chatMsgs.appendChild(d); chatMsgs.scrollTop = chatMsgs.scrollHeight; }
+                                                            function sendMsg() {
+                                                                var m = chatInput ? chatInput.value.trim() : ''; if (!m) return; addMsg(m, 'user'); chatInput.value = ''; chatSend.disabled = true; chatSend.textContent = '…';
+                                                                fetch('/api/chat-lecture/' + lectureId, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: m }) })
+                                                                    .then(function (r) { return r.json(); }).then(function (d) { addMsg(d.reply || d.error || 'No response.', 'ai'); })
+                                                                    .catch(function (e) { addMsg('Error: ' + e.message, 'ai'); }).finally(function () { chatSend.disabled = false; chatSend.textContent = 'Send'; });
+                                                            }
+                                                            if (chatSend) chatSend.addEventListener('click', sendMsg);
+                                                            if (chatInput) chatInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') sendMsg(); });
+
+                                                            // ── Personal Notes (auto-save) ───────────────────────────
+                                                            var notesArea = document.getElementById('notesArea'), notesSaved = document.getElementById('notesSaved');
+                                                            var noteTimer = null;
+                                                            if (notesArea) {
+                                                                notesArea.addEventListener('input', function () {
+                                                                    if (notesSaved) notesSaved.textContent = 'Saving…';
+                                                                    clearTimeout(noteTimer);
+                                                                    noteTimer = setTimeout(function () {
+                                                                        fetch('/api/notes/' + lectureId, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ notes: notesArea.value }) })
+                                                                            .then(function (r) { return r.json(); }).then(function () { if (notesSaved) notesSaved.textContent = '✅ Saved'; setTimeout(function () { notesSaved.textContent = ''; }, 2000); })
+                                                                            .catch(function () { if (notesSaved) notesSaved.textContent = '❌ Error'; });
+                                                                    }, 1200);
+                                                                });
+                                                            }
+
+                                                            // ── Keyboard Shortcuts ───────────────────────────────────
+                                                            document.addEventListener('keydown', function (e) {
+                                                                if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+                                                                var k = e.key.toLowerCase();
+                                                                if (k === 'f') { var s = document.getElementById('flashcardsSection'); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+                                                                if (k === 'q') { var s = document.getElementById('quizSection'); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+                                                                if (k === 'c') { var inp = document.getElementById('chatInput'); if (inp) { document.getElementById('chatSection').scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(function () { inp.focus(); }, 400); } }
+                                                                if (k === 'n') { var inp = document.getElementById('notesArea'); if (inp) { document.getElementById('notesSection').scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(function () { inp.focus(); }, 400); } }
+                                                                if (k === 'p') window.print();
+                                                            });
+
+                                                            // Show shortcuts hint briefly
+                                                            var hint = document.getElementById('shortcutsHint');
+                                                            if (hint) { setTimeout(function () { hint.classList.add('hint-visible'); }, 1000); setTimeout(function () { hint.classList.remove('hint-visible'); }, 5000); }
+
+                                                             // ── Reading Progress Bar ─────────────────────────────
+                                                             var progBar = document.getElementById('readProgress');
+                                                             if (progBar) {
+                                                               window.addEventListener('scroll', function () {
+                                                                 var scrollTop = window.scrollY || document.documentElement.scrollTop;
+                                                                 var docHeight = document.documentElement.scrollHeight - window.innerHeight;
+                                                                 progBar.style.width = docHeight > 0 ? (scrollTop / docHeight * 100) + '%' : '0%';
+                                                               });
+                                                             }
+
+                                                             // ── Tab Navigation ────────────────────────────────────
+                                                             var tabBtns = Array.from(document.querySelectorAll('.tab-btn'));
+                                                             tabBtns.forEach(function(tb) {
+                                                               tb.addEventListener('click', function() {
+                                                                 var target = document.getElementById(tb.dataset.target);
+                                                                 if (!target) return;
+                                                                 target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                                               });
+                                                             });
+                                                             // Highlight active tab on scroll via IntersectionObserver
+                                                             var sectionIds = tabBtns.map(function(tb) { return tb.dataset.target; }).filter(Boolean);
+                                                             if ('IntersectionObserver' in window) {
+                                                               var ioOptions = { root: null, rootMargin: '-20% 0px -70% 0px', threshold: 0 };
+                                                               var io = new IntersectionObserver(function(entries) {
+                                                                 entries.forEach(function(entry) {
+                                                                   if (entry.isIntersecting) {
+                                                                     var id = entry.target.id;
+                                                                     tabBtns.forEach(function(tb) { tb.classList.toggle('tab-active', tb.dataset.target === id); });
+                                                                   }
+                                                                 });
+                                                               }, ioOptions);
+                                                               sectionIds.forEach(function(id) {
+                                                                 var el = document.getElementById(id);
+                                                                 if (el) io.observe(el);
+                                                               });
+                                                             }
+
+                                                             // ── Chat Prompt Chips ─────────────────────────────────
+                                                             var chipsWrap = document.getElementById('chatChips');
+                                                             if (chipsWrap && chatInput && chatSend) {
+                                                               chipsWrap.querySelectorAll('.chat-chip').forEach(function(chip) {
+                                                                 chip.addEventListener('click', function() {
+                                                                   var text = chip.textContent.replace(/^[^a-zA-Z]+/, '').trim();
+                                                                   chatInput.value = text;
+                                                                   chatInput.focus();
+                                                                   sendMsg();
+                                                                 });
+                                                               });
+                                                             }
+
+                                                             // ── Transcript Toggle + Keyword Highlight ────────────
+                                                             var transcriptToggleBtn = document.getElementById('transcriptToggleBtn');
+                                                             var transcriptBody = document.getElementById('transcriptBody');
+                                                             var transcriptIcon = document.getElementById('transcriptToggleIcon');
+                                                             var transcriptText = document.getElementById('transcriptText');
+                                                             var highlightToggleBtn = document.getElementById('highlightToggleBtn');
+                                                             var highlightsActive = false;
+                                                             var originalTranscript = transcriptText ? transcriptText.textContent : '';
+                                                             var keyConcepts = <%- JSON.stringify(lecture.keyConcepts || []) %>;
+
+                                                             if (transcriptToggleBtn && transcriptBody) {
+                                                               transcriptToggleBtn.addEventListener('click', function() {
+                                                                 var open = transcriptBody.classList.toggle('open');
+                                                                 transcriptIcon.textContent = open ? '▼' : '▶';
+                                                                 transcriptToggleBtn.querySelector('span:last-child') && (transcriptToggleBtn.textContent = (open ? '▼ ' : '▶ ') + (open ? 'Hide Transcript' : 'Show Transcript'));
+                                                                 // rebuild text node
+                                                                 if (transcriptToggleBtn.firstChild && transcriptToggleBtn.firstChild.nodeType === 3) transcriptToggleBtn.firstChild.textContent = '';
+                                                                 transcriptToggleBtn.innerHTML = '<span id="transcriptToggleIcon">' + (open?'▼':'▶') + '</span> ' + (open?'Hide Transcript':'Show Transcript');
+                                                               });
+                                                             }
+
+                                                             function applyHighlights() {
+                                                               if (!transcriptText) return;
+                                                               if (!highlightsActive || keyConcepts.length === 0) {
+                                                                 transcriptText.textContent = originalTranscript; return;
+                                                               }
+                                                               var escaped = keyConcepts.map(function(c) { return c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
+                                                               var regex = new RegExp('(' + escaped.join('|') + ')', 'gi');
+                                                               transcriptText.innerHTML = originalTranscript.replace(regex, '<mark class="kw-highlight">$1</mark>');
+                                                             }
+
+                                                             if (highlightToggleBtn) {
+                                                               highlightToggleBtn.addEventListener('click', function() {
+                                                                 highlightsActive = !highlightsActive;
+                                                                 highlightToggleBtn.classList.toggle('active', highlightsActive);
+                                                                 // auto-open transcript
+                                                                 if (highlightsActive && transcriptBody && !transcriptBody.classList.contains('open')) {
+                                                                   transcriptBody.classList.add('open');
+                                                                   if (transcriptToggleBtn) transcriptToggleBtn.innerHTML = '<span id="transcriptToggleIcon">▼</span> Hide Transcript';
+                                                                 }
+                                                                 applyHighlights();
+                                                                 toast(highlightsActive ? '✨ Keywords highlighted!' : 'Highlights removed', 'info');
+                                                               });
+                                                             }
+
+                                                             // ── Confetti on Perfect Quiz ──────────────────────────
+                                                             function launchConfetti() {
+                                                               var canvas = document.getElementById('confettiCanvas');
+                                                               if (!canvas) { canvas = document.createElement('canvas'); canvas.id = 'confettiCanvas'; document.body.appendChild(canvas); }
+                                                               var ctx = canvas.getContext('2d');
+                                                               canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+                                                               var pieces = [];
+                                                               var colors = ['#6366f1','#8b5cf6','#d946ef','#f59e0b','#10b981','#3b82f6','#f87171','#fbbf24'];
+                                                               for (var i = 0; i < 180; i++) {
+                                                                 pieces.push({
+                                                                   x: Math.random() * canvas.width, y: Math.random() * canvas.height - canvas.height,
+                                                                   r: Math.random() * 8 + 4,
+                                                                   color: colors[Math.floor(Math.random() * colors.length)],
+                                                                   tilt: Math.random() * 10 - 5,
+                                                                   tiltAngleIncrement: Math.random() * 0.07 + 0.05,
+                                                                   tiltAngle: 0,
+                                                                   vy: Math.random() * 3 + 2,
+                                                                   vx: Math.random() * 2 - 1,
+                                                                   opacity: 1
+                                                                 });
+                                                               }
+                                                               var tick = 0;
+                                                               function drawConfetti() {
+                                                                 ctx.clearRect(0, 0, canvas.width, canvas.height);
+                                                                 pieces.forEach(function(p) {
+                                                                   p.tiltAngle += p.tiltAngleIncrement;
+                                                                   p.y += p.vy; p.x += p.vx;
+                                                                   if (tick > 150) p.opacity -= 0.012;
+                                                                   ctx.save();
+                                                                   ctx.globalAlpha = Math.max(0, p.opacity);
+                                                                   ctx.beginPath();
+                                                                   ctx.translate(p.x + p.r, p.y + p.r);
+                                                                   ctx.rotate((Math.PI / 180) * (p.tiltAngle * p.tilt));
+                                                                   ctx.fillStyle = p.color;
+                                                                   ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r);
+                                                                   ctx.restore();
+                                                                 });
+                                                                 tick++;
+                                                                 if (pieces.every(function(p) { return p.opacity <= 0 || p.y > canvas.height; })) { ctx.clearRect(0,0,canvas.width,canvas.height); return; }
+                                                                 requestAnimationFrame(drawConfetti);
+                                                               }
+                                                               drawConfetti();
+                                                             }
+
+                                                             // Patch quiz score display to trigger confetti
+                                                             var _origQScore = document.getElementById('quizScore');
+                                                             if (_origQScore) {
+                                                               var _qObs = new MutationObserver(function(muts) {
+                                                                 muts.forEach(function(m) {
+                                                                   if (m.type === 'attributes' && m.attributeName === 'style' && _origQScore.style.display !== 'none') {
+                                                                     // check if perfect score
+                                                                     var correctCount = document.querySelectorAll('.quiz-option.correct').length;
+                                                                     var totalQ = document.querySelectorAll('.quiz-question').length;
+                                                                     if (totalQ > 0 && correctCount === totalQ) { setTimeout(launchConfetti, 300); }
+                                                                   }
+                                                                 });
+                                                               });
+                                                               _qObs.observe(_origQScore, { attributes: true });
+                                                             }
+
+                                                        })();
+                                                    </script>
+
+<% if (lecture.status === 'processing' || lecture.status === 'pending') { %>
+<!-- Auto-reload when processing completes -->
+<script>
+(function() {
+  var lectureId = '<%= lecture._id %>';
+
+  // Socket.io — instant notification when done
+  var socket = io();
+  socket.on('lecture:done', function(data) {
+    if (data.id === lectureId) {
+      window.location.reload();
+    }
+  });
+  socket.on('lecture:status', function(data) {
+    if (data.id === lectureId && data.status === 'error') {
+      window.location.reload();
+    }
+  });
+
+  // Fallback polling every 4s in case socket misses the event
+  var pollTimer = setInterval(function() {
+    fetch('/api/lecture-status/' + lectureId)
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        if (d.status === 'done' || d.status === 'error') {
+          clearInterval(pollTimer);
+          window.location.reload();
+        }
+      })
+      .catch(function() {});
+  }, 4000);
+})();
+</script>
+<% } %>
+
+                                                    <%- include('partials/footer') %>

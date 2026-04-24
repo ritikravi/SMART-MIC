@@ -1,0 +1,807 @@
+<%# views/index.ejs — Home page with mic recording + subject/language selectors %>
+    <%- include('partials/header') %>
+
+        <section class="hero">
+            <div class="hero-content">
+                <div class="hero-badge">✨ AI-Powered</div>
+                <h1 class="hero-title">Record Your Lecture<br /><span class="gradient-text">Get Smart Insights
+                        Instantly</span></h1>
+                <p class="hero-subtitle">Record or upload a lecture and let AI generate summaries, mind maps,
+                    flashcards, quizzes, and more.</p>
+                <div class="hero-stats">
+                    <div class="stat"><span class="stat-icon">🧠</span><span>Summary</span></div>
+                    <div class="stat"><span class="stat-icon">🗺️</span><span>Mind Map</span></div>
+                    <div class="stat"><span class="stat-icon">🃏</span><span>Flashcards</span></div>
+                    <div class="stat"><span class="stat-icon">📝</span><span>Quiz</span></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="upload-section">
+            <div class="card upload-card">
+                <div class="card-header">
+                    <h2 class="card-title">🎙️ Record a Lecture</h2>
+                    <p class="card-subtitle">Press mic to start. Press again to stop.</p>
+                </div>
+
+                <% if (error) { %>
+                    <div class="alert alert-error"><span class="alert-icon">⚠️</span><span>
+                            <%= error %>
+                        </span></div>
+                    <% } %>
+
+                        <!-- Title -->
+                        <div class="form-group">
+                            <label class="form-label" for="lectureTitle">Lecture Title</label>
+                            <input type="text" id="lectureTitle" class="form-input"
+                                placeholder="e.g. Introduction to Calculus — Week 3" />
+                        </div>
+
+                        <!-- Subject + Language row -->
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label" for="lectureSubject">Subject</label>
+                                <select id="lectureSubject" class="form-input form-select">
+                                    <option value="General">📚 General</option>
+                                    <option value="Mathematics">📐 Mathematics</option>
+                                    <option value="Physics">⚛️ Physics</option>
+                                    <option value="Chemistry">🧪 Chemistry</option>
+                                    <option value="Biology">🧬 Biology</option>
+                                    <option value="Computer Science">💻 Computer Science</option>
+                                    <option value="History">🏛️ History</option>
+                                    <option value="Literature">📖 Literature</option>
+                                    <option value="Economics">📊 Economics</option>
+                                    <option value="Engineering">⚙️ Engineering</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="lectureLanguage">Recording Language</label>
+                                <select id="lectureLanguage" class="form-input form-select">
+                                    <option value="en">🇬🇧 English</option>
+                                    <option value="ur">🇵🇰 Urdu</option>
+                                    <option value="hi">🇮🇳 Hindi</option>
+                                    <option value="ar">🇸🇦 Arabic</option>
+                                    <option value="fr">🇫🇷 French</option>
+                                    <option value="de">🇩🇪 German</option>
+                                    <option value="es">🇪🇸 Spanish</option>
+                                    <option value="tr">🇹🇷 Turkish</option>
+                                    <option value="zh">🇨🇳 Chinese</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Source Selection Tabs -->
+                        <div class="source-tabs" id="sourceTabs">
+                            <button class="source-tab-btn active" id="tabWebMic" type="button">
+                                💻 Web Mic
+                            </button>
+                            <button class="source-tab-btn" id="tabSmartMic" type="button">
+                                🎙️ ESP32 Mic
+                            </button>
+                            <button class="source-tab-btn" id="tabPiMic" type="button">
+                                🍓 Raspberry Pi
+                            </button>
+                        </div>
+
+                        <!-- Web Mic recorder area -->
+                        <div class="recorder-area" id="recorderArea">
+
+                            <!-- Mic device selector -->
+                            <div style="width:100%; margin-bottom:.75rem;">
+                                <label style="font-size:.78rem; color:var(--text-muted); display:block; margin-bottom:4px;">🎤 Microphone</label>
+                                <select id="micDeviceSelect" class="form-input form-select" style="font-size:.85rem; padding:.4rem .75rem;">
+                                    <option value="">— Select microphone —</option>
+                                </select>
+                                <p id="micDeviceHint" style="font-size:.75rem; color:var(--text-muted); margin-top:4px; display:none;"></p>
+                            </div>
+
+                            <button class="mic-btn" id="micBtn" type="button">
+                                <svg class="mic-icon" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z" />
+                                    <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z" />
+                                </svg>
+                                <span class="mic-rings">
+                                    <span class="ring ring-1"></span><span class="ring ring-2"></span><span class="ring ring-3"></span>
+                                </span>
+                            </button>
+                            <div class="rec-status">
+                                <span class="rec-dot" id="recDot"></span>
+                                <span class="rec-label" id="recLabel">Select mic above, then click to record</span>
+                            </div>
+                            <div class="rec-timer" id="recTimer" style="display:none;"><span id="timerDisplay">00:00</span></div>
+                            <div class="waveform" id="waveform" style="display:none;">
+                                <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+                                <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+                                <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+                                <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+                            </div>
+                        </div>
+
+                        <!-- Smart Mic Area -->
+                        <div class="smart-mic-panel" id="smartMicArea" style="display:none;">
+                            <div class="smart-mic-status online" id="smStatusBadge">
+                                <div class="smart-mic-dot"></div>
+                                <span id="smStatusText">ESP32 Ready</span>
+                            </div>
+
+                            <div class="smart-mic-icon-wrap" id="smIconWrap">🛰️</div>
+                            <h3 style="margin-bottom:0.25rem;">ESP32 Smart Mic</h3>
+
+                            <p class="smart-mic-desc" id="smInstruction">
+                                Enter a title above, then click Start Recording.
+                            </p>
+                            <p class="smart-mic-desc" id="smRecordingDesc" style="display:none; color:var(--text-primary); font-weight:600;">
+                                🔴 Streaming audio...<br/>
+                                <span style="font-weight:400;font-size:0.8rem;" id="smStats">Waiting for chunks...</span>
+                            </p>
+                            <p class="smart-mic-desc" id="smDoneDesc" style="display:none; color:#22c55e; font-weight:600;">
+                                ✅ Recording complete! Click Save to upload.
+                            </p>
+
+                            <div style="margin-top:1rem; display:flex; gap:0.5rem; width:100%; flex-wrap:wrap;">
+                                <button type="button" class="btn btn-primary" id="smStartBtn" style="flex:1; padding:0.75rem;">
+                                    🎙️ Start Recording
+                                </button>
+                                <button type="button" class="btn btn-danger" id="smStopBtn" style="flex:1; padding:0.75rem; display:none;">
+                                    🛑 Stop Recording
+                                </button>
+                                <button type="button" class="btn" id="smUploadBtn" style="flex:1; padding:0.75rem; display:none; background:linear-gradient(135deg,#7c3aed,#6d28d9); color:white; font-weight:700;">
+                                    🚀 Save & Upload
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Raspberry Pi Panel -->
+                        <div class="smart-mic-panel" id="piMicArea" style="display:none;">
+                            <div class="smart-mic-status disabled" id="piStatusBadge">
+                                <div class="smart-mic-dot"></div>
+                                <span id="piStatusText">Waiting for Pi...</span>
+                            </div>
+
+                            <div class="smart-mic-icon-wrap" style="font-size:3rem; margin:1rem 0;">🍓</div>
+                            <h3 style="margin-bottom:0.25rem;">Raspberry Pi 4 Smart Mic</h3>
+                            <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:0.5rem;">
+                                INMP441 Mic → Pi → AI → Dashboard
+                            </p>
+
+                            <!-- Live status feed -->
+                            <div id="piLiveFeed" style="width:100%; background:var(--bg-secondary); border-radius:8px; padding:0.75rem 1rem; margin:0.75rem 0; font-size:0.82rem; color:var(--text-secondary); min-height:48px; text-align:left; line-height:1.7;">
+                                <span id="piLiveMsg">Run the Python service on your Pi to connect.</span>
+                            </div>
+
+                            <!-- Connection info box -->
+                            <div class="config-box" style="width:100%; margin-bottom:0.75rem;">
+                                <h4 style="margin:0 0 0.5rem 0; font-size:0.75rem; text-transform:uppercase; letter-spacing:1px; color:var(--text-muted);">Pi Connection Info</h4>
+                                <div style="display:flex; flex-direction:column; gap:0.5rem;">
+                                    <div>
+                                        <label style="font-size:0.72rem; color:var(--text-muted);">SERVER_URL (set in Pi service)</label>
+                                        <div class="code-snippet-wrap">
+                                            <code id="piServerUrl">http://...</code>
+                                            <button class="btn btn-ghost btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('piServerUrl').innerText);alert('Copied!')">Copy</button>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label style="font-size:0.72rem; color:var(--text-muted);">API Endpoint</label>
+                                        <div class="code-snippet-wrap">
+                                            <code>POST /api/lecture/upload-live</code>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <p style="font-size:0.8rem; color:var(--text-muted); margin-top:0.25rem;">
+                                Press the button on your Pi to start recording.<br/>
+                                Results appear on the dashboard automatically via Socket.io.
+                            </p>
+                        </div>
+
+                        <div id="previewArea" style="display:none;" class="preview-area">
+                            <p class="preview-label">🎵 Preview your recording:</p>
+                            <audio id="audioPreview" controls class="audio-player"></audio>
+                            <div class="preview-actions">
+                                <button class="btn btn-ghost btn-sm" id="reRecordBtn" type="button">🔄
+                                    Re-record</button>
+                            </div>
+                        </div>
+
+                        <button class="btn btn-primary btn-full" id="saveBtn" style="display:none;" type="button">
+                            <span class="btn-icon">🚀</span><span id="saveBtnText">Save &amp; Upload Lecture</span>
+                        </button>
+
+                        <div class="divider"><span>or upload a file instead</span></div>
+                        <p class="live-link-wrap"><a href="/live" class="link-accent">⏱️ Long lecture? Use Live Lecture (up to 1 hour) →</a></p>
+
+                        <form action="/upload-lecture" method="POST" enctype="multipart/form-data" id="fileUploadForm">
+                            <input type="hidden" name="title" id="hiddenTitle" />
+                            <input type="hidden" name="subject" id="hiddenSubject" />
+                            <input type="hidden" name="language" id="hiddenLanguage" />
+                            <div class="drop-zone compact-drop" id="dropZone">
+                                <div class="drop-zone-inner">
+                                    <span style="font-size:1.5rem;">📎</span>
+                                    <div>
+                                        <p class="drop-title" style="font-size:.9rem;">Click to browse audio file</p>
+                                        <p class="drop-hint" id="fileHint">No file selected</p>
+                                    </div>
+                                </div>
+                                <input type="file" id="audioFile" name="audioFile" accept="audio/*"
+                                    class="file-input" />
+                            </div>
+                            <button type="submit" class="btn btn-secondary btn-full" id="fileSubmitBtn"
+                                style="margin-top:.75rem;">📤 Upload File</button>
+                        </form>
+            </div>
+
+            <div class="how-it-works">
+                <h3 class="hiw-title">How It Works</h3>
+                <div class="hiw-steps">
+                    <div class="hiw-step">
+                        <div class="step-num">1</div>
+                        <div class="step-info"><strong>Record</strong><span>Click mic &amp; speak</span></div>
+                    </div>
+                    <div class="hiw-step">
+                        <div class="step-num">2</div>
+                        <div class="step-info"><strong>Save</strong><span>Upload your recording</span></div>
+                    </div>
+                    <div class="hiw-step">
+                        <div class="step-num">3</div>
+                        <div class="step-info"><strong>Process</strong><span>AI transcribes &amp; analyzes</span></div>
+                    </div>
+                    <div class="hiw-step">
+                        <div class="step-num">4</div>
+                        <div class="step-info"><strong>Learn</strong><span>Summary, flashcards, quiz &amp; more</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="tip-box">
+                    <p class="tip-title">💡 Tips for best results</p>
+                    <ul class="tip-list">
+                        <li>Speak clearly at normal pace</li>
+                        <li>Choose the correct recording language</li>
+                        <li>Use a quiet environment</li>
+                        <li>Add a title &amp; subject before recording</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <script>
+            (function () {
+                'use strict';
+                var micBtn = document.getElementById('micBtn'), recDot = document.getElementById('recDot'),
+                    recLabel = document.getElementById('recLabel'), recTimer = document.getElementById('recTimer'),
+                    timerDisplay = document.getElementById('timerDisplay'), waveform = document.getElementById('waveform'),
+                    previewArea = document.getElementById('previewArea'), audioPreview = document.getElementById('audioPreview'),
+                    saveBtn = document.getElementById('saveBtn'), saveBtnText = document.getElementById('saveBtnText'),
+                    reRecordBtn = document.getElementById('reRecordBtn'), lectureTitle = document.getElementById('lectureTitle'),
+                    lectureSubject = document.getElementById('lectureSubject'), lectureLanguage = document.getElementById('lectureLanguage'),
+                    dropZone = document.getElementById('dropZone'), audioFile = document.getElementById('audioFile'),
+                    fileHint = document.getElementById('fileHint'), fileUploadForm = document.getElementById('fileUploadForm'),
+                    hiddenTitle = document.getElementById('hiddenTitle'), hiddenSubject = document.getElementById('hiddenSubject'),
+                    hiddenLanguage = document.getElementById('hiddenLanguage'), fileSubmitBtn = document.getElementById('fileSubmitBtn');
+
+                // ── Mic device selector ───────────────────────────────────
+                var micDeviceSelect = document.getElementById('micDeviceSelect');
+                var micDeviceHint   = document.getElementById('micDeviceHint');
+
+                function populateMicDevices() {
+                    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+                    // Must request permission first so labels are visible
+                    navigator.mediaDevices.getUserMedia({ audio: true }).then(function(tempStream) {
+                        tempStream.getTracks().forEach(function(t) { t.stop(); }); // release immediately
+                        return navigator.mediaDevices.enumerateDevices();
+                    }).then(function(devices) {
+                        var mics = devices.filter(function(d) { return d.kind === 'audioinput'; });
+                        micDeviceSelect.innerHTML = '';
+                        if (mics.length === 0) {
+                            micDeviceSelect.innerHTML = '<option value="">No microphones found</option>';
+                            return;
+                        }
+                        mics.forEach(function(d, i) {
+                            var opt = document.createElement('option');
+                            opt.value = d.deviceId;
+                            opt.textContent = d.label || ('Microphone ' + (i + 1));
+                            // Auto-select default device
+                            if (d.deviceId === 'default' || i === 0) opt.selected = true;
+                            micDeviceSelect.appendChild(opt);
+                        });
+                        micDeviceHint.style.display = 'block';
+                        micDeviceHint.textContent = mics.length + ' microphone(s) found. Select yours above.';
+                        recLabel.textContent = 'Click mic to start recording';
+                    }).catch(function(err) {
+                        micDeviceHint.style.display = 'block';
+                        micDeviceHint.textContent = '⚠️ Could not list devices: ' + err.message;
+                    });
+                }
+
+                // Populate on load
+                populateMicDevices();
+                // Re-populate if devices change (plug/unplug)
+                if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+                    navigator.mediaDevices.addEventListener('devicechange', populateMicDevices);
+                }
+
+                // Smart Mic Elements
+                var tabWebMic = document.getElementById('tabWebMic'), tabSmartMic = document.getElementById('tabSmartMic'),
+                    recorderArea = document.getElementById('recorderArea'), smartMicArea = document.getElementById('smartMicArea'),
+                    smStatusBadge = document.getElementById('smStatusBadge'), smStatusText = document.getElementById('smStatusText'),
+                    smIconWrap = document.getElementById('smIconWrap'), smInstruction = document.getElementById('smInstruction'),
+                    smRecordingDesc = document.getElementById('smRecordingDesc'), smStats = document.getElementById('smStats'),
+                    smStartBtn = document.getElementById('smStartBtn'), smStopBtn = document.getElementById('smStopBtn'),
+                    smUploadBtn = document.getElementById('smUploadBtn'),
+                    smDoneDesc = document.getElementById('smDoneDesc');
+
+                var smPollInterval = null;
+                var smWasRecording = false;
+
+                var mediaRecorder = null, audioChunks = [], audioBlob = null, timerInterval = null,
+                    seconds = 0, isRecording = false, animFrame = null, analyser = null, audioCtx = null, bars = [];
+
+                function startTimer() { seconds = 0; timerDisplay.textContent = '00:00'; timerInterval = setInterval(function () { seconds++; var m = String(Math.floor(seconds / 60)).padStart(2, '0'), s = String(seconds % 60).padStart(2, '0'); timerDisplay.textContent = m + ':' + s; }, 1000); }
+                function stopTimer() { clearInterval(timerInterval); }
+
+                function startVisualizer(stream) {
+                    try {
+                        audioCtx = new (window.AudioContext || window.webkitAudioContext)(); analyser = audioCtx.createAnalyser(); analyser.fftSize = 64;
+                        var src = audioCtx.createMediaStreamSource(stream); src.connect(analyser);
+                        bars = Array.from(document.querySelectorAll('.wave-bar')); var dataArr = new Uint8Array(analyser.frequencyBinCount);
+                        function draw() {
+                            animFrame = requestAnimationFrame(draw); analyser.getByteFrequencyData(dataArr);
+                            bars.forEach(function (bar, i) { var val = dataArr[i * 2] || 0; bar.style.height = Math.max(4, (val / 255) * 64) + 'px'; });
+                        }
+                        draw();
+                    } catch (e) { }
+                }
+                function stopVisualizer() {
+                    if (animFrame) cancelAnimationFrame(animFrame); if (audioCtx) { try { audioCtx.close(); } catch (e) { } }
+                    bars.forEach(function (b) { b.style.height = '4px'; });
+                }
+
+                function startRecording() {
+                    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { alert('Microphone not supported in this browser.'); return; }
+                    var selectedDeviceId = micDeviceSelect ? micDeviceSelect.value : '';
+                    var audioConstraints = selectedDeviceId
+                        ? { deviceId: { exact: selectedDeviceId }, echoCancellation: true, noiseSuppression: true, sampleRate: 16000 }
+                        : { echoCancellation: true, noiseSuppression: true, sampleRate: 16000 };
+
+                    navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false }).then(function (stream) {
+                        // Show which device is actually being used
+                        var track = stream.getAudioTracks()[0];
+                        if (track) {
+                            console.log('🎤 Using mic:', track.label, track.getSettings());
+                            if (micDeviceHint) { micDeviceHint.style.display = 'block'; micDeviceHint.textContent = '🎤 Recording from: ' + track.label; }
+                        }
+
+                        audioChunks = [];
+                        var mime = '';
+                        var candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
+                        for (var i = 0; i < candidates.length; i++) {
+                            if (MediaRecorder.isTypeSupported(candidates[i])) { mime = candidates[i]; break; }
+                        }
+                        var options = mime ? { mimeType: mime } : {};
+                        mediaRecorder = new MediaRecorder(stream, options);
+
+                        mediaRecorder.ondataavailable = function (e) {
+                            if (e.data && e.data.size > 0) audioChunks.push(e.data);
+                        };
+
+                        mediaRecorder.onstop = function () {
+                            var finalMime = mime || 'audio/webm';
+                            audioBlob = new Blob(audioChunks, { type: finalMime });
+                            console.log('🎙️ Blob:', audioBlob.size, 'bytes |', audioChunks.length, 'chunks | type:', finalMime);
+                            audioPreview.src = URL.createObjectURL(audioBlob);
+                            previewArea.style.display = 'block';
+                            saveBtn.style.display = 'flex';
+                            waveform.style.display = 'none';
+                            recTimer.style.display = 'none';
+                            if (audioBlob.size < 500) {
+                                recLabel.textContent = '⚠️ Very short recording — check your microphone selection';
+                            } else {
+                                recLabel.textContent = '✅ Done! Preview below.';
+                            }
+                            stream.getTracks().forEach(function (t) { t.stop(); });
+                            stopVisualizer();
+                        };
+
+                        mediaRecorder.start(100);
+                        isRecording = true;
+                        micBtn.classList.add('recording'); recDot.classList.add('active');
+                        recLabel.textContent = 'Recording… click mic to stop';
+                        waveform.style.display = 'flex'; recTimer.style.display = 'block';
+                        previewArea.style.display = 'none'; saveBtn.style.display = 'none';
+                        startTimer(); startVisualizer(stream);
+                    }).catch(function (err) {
+                        if (err.name === 'NotAllowedError') alert('Microphone access denied. Allow it in browser settings.');
+                        else if (err.name === 'OverconstrainedError') {
+                            // Selected device not available — fallback to default
+                            if (micDeviceSelect) micDeviceSelect.value = '';
+                            alert('Selected microphone not available. Trying default mic...');
+                            startRecording();
+                        }
+                        else alert('Could not access microphone: ' + err.message);
+                    });
+                }
+
+                function stopRecording() {
+                    if (!mediaRecorder || mediaRecorder.state === 'inactive') return;
+                    // Request final chunk explicitly before stopping
+                    mediaRecorder.requestData();
+                    setTimeout(function () {
+                        if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+                    }, 150);
+                    isRecording = false;
+                    stopTimer();
+                    micBtn.classList.remove('recording');
+                    recDot.classList.remove('active');
+                    recLabel.textContent = '✅ Done! Preview below.';
+                }
+
+                micBtn.addEventListener('click', function () { isRecording ? stopRecording() : startRecording(); });
+                reRecordBtn.addEventListener('click', function () {
+                    audioBlob = null; audioPreview.src = ''; previewArea.style.display = 'none';
+                    saveBtn.style.display = 'none'; recLabel.textContent = 'Click mic to start recording';
+                    recDot.classList.remove('active'); micBtn.classList.remove('recording');
+                });
+
+                // ── Tab Switching & Smart Mic Polling ─────────────────────
+                var smLocalSeconds = 0;
+                var smLocalTimer = null;
+
+                function startSmLocalTimer() {
+                    smLocalSeconds = 0;
+                    if (smLocalTimer) clearInterval(smLocalTimer);
+                    smLocalTimer = setInterval(function() {
+                        smLocalSeconds++;
+                        updateSmStatsDisplay();
+                    }, 1000);
+                }
+
+                function stopSmLocalTimer() {
+                    if (smLocalTimer) clearInterval(smLocalTimer);
+                }
+
+                function updateSmStatsDisplay(bytesReceived, serverDuration) {
+                    var timeStr = '';
+                    if (serverDuration !== undefined) {
+                        var m = String(Math.floor(serverDuration / 60)).padStart(2, '0');
+                        var s = String(serverDuration % 60).padStart(2, '0');
+                        timeStr = m + ':' + s;
+                    } else {
+                        var m = String(Math.floor(smLocalSeconds / 60)).padStart(2, '0');
+                        var s = String(smLocalSeconds % 60).padStart(2, '0');
+                        timeStr = m + ':' + s;
+                    }
+                    
+                    if (bytesReceived !== undefined) {
+                        smStats.textContent = (bytesReceived / 1024).toFixed(1) + ' KB received (' + timeStr + ')';
+                    } else {
+                        smStats.textContent = 'Initializing... (' + timeStr + ')';
+                    }
+                }
+
+                function pollSmartMic() {
+                    fetch('/api/device/stream-status').then(r => r.json()).then(data => {
+                        if (data.isRecording) {
+                            smWasRecording = true;
+
+                            if (data.isFinalizing) {
+                                smStatusBadge.className = 'smart-mic-status processing';
+                                smStatusText.textContent = '⚙️ Finalizing...';
+                                smStopBtn.disabled = true;
+                                smStopBtn.textContent = '⏳ Finalizing...';
+                            } else {
+                                smStatusBadge.className = 'smart-mic-status recording';
+                                smStatusText.textContent = '🔴 Recording live...';
+                                smStopBtn.disabled = false;
+                                smStopBtn.textContent = '🛑 Stop Recording';
+                            }
+
+                            smInstruction.style.display = 'none';
+                            smRecordingDesc.style.display = 'block';
+                            smDoneDesc.style.display = 'none';
+                            smStartBtn.style.display = 'none';
+                            smStopBtn.style.display = 'block';
+                            smUploadBtn.style.display = 'none';
+
+                            // Update stats — use server stream data if available, else show timer
+                            if (data.streams && data.streams.length > 0) {
+                                var st = data.streams[0];
+                                var kb = (st.bytesReceived / 1024).toFixed(1);
+                                var m = String(Math.floor(st.durationSeconds / 60)).padStart(2,'0');
+                                var s = String(st.durationSeconds % 60).padStart(2,'0');
+                                smStats.textContent = kb + ' KB received (' + m + ':' + s + ')';
+                            } else {
+                                // No stream data yet — show local timer only
+                                var m = String(Math.floor(smLocalSeconds / 60)).padStart(2,'0');
+                                var s = String(smLocalSeconds % 60).padStart(2,'0');
+                                smStats.textContent = '🎙️ Streaming... (' + m + ':' + s + ')';
+                            }
+
+                        } else {
+                            smIconWrap.parentNode.classList.remove('recording');
+                            stopSmLocalTimer();
+
+                            if (smWasRecording || data.wavReady) {
+                                smWasRecording = false;
+                                smStatusBadge.className = 'smart-mic-status online';
+                                smStatusText.textContent = '✅ Recording done — Ready to upload';
+                                smInstruction.style.display = 'none';
+                                smRecordingDesc.style.display = 'none';
+                                smDoneDesc.style.display = 'block';
+                                smStartBtn.style.display = 'none';
+                                smStopBtn.style.display = 'none';
+                                smUploadBtn.style.display = 'block';
+                                smUploadBtn.disabled = false;
+                                smUploadBtn.textContent = '🚀 Save & Upload Lecture';
+                                return;
+                            }
+
+                            smWasRecording = false;
+                            smInstruction.style.display = 'block';
+                            smRecordingDesc.style.display = 'none';
+                            smDoneDesc.style.display = 'none';
+                            smStopBtn.style.display = 'none';
+                            smUploadBtn.style.display = 'none';
+
+                            fetch('/api/device/status').then(r => r.json()).then(st => {
+                                if (st.online) {
+                                    smStatusBadge.className = 'smart-mic-status online';
+                                    smStatusText.textContent = '✅ Device Online — Ready';
+                                    smStartBtn.style.display = 'block';
+                                    smStartBtn.disabled = false;
+                                    smStartBtn.textContent = '🎙️ Start Recording';
+                                } else {
+                                    smStatusBadge.className = 'smart-mic-status disabled';
+                                    smStatusText.textContent = '⚫ Device Offline';
+                                    smStartBtn.style.display = 'none';
+                                }
+                            }).catch(() => {});
+                        }
+                    }).catch(() => {});
+                }
+
+                smStartBtn.addEventListener('click', function() {
+                    smStartBtn.disabled = true;
+                    smStartBtn.textContent = 'Starting...';
+                    
+                    const title = document.getElementById('lectureTitle').value;
+                    const subject = document.getElementById('lectureSubject').value;
+                    const language = document.getElementById('lectureLanguage').value;
+                    
+                    startSmLocalTimer();
+                    updateSmStatsDisplay(); // Show initializing immediately
+
+                    fetch('/api/device/command', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'start', title: title, subject: subject, language: language })
+                    }).then(() => pollSmartMic()).catch(() => {
+                        stopSmLocalTimer();
+                    }).finally(() => {
+                        smStartBtn.disabled = false;
+                        smStartBtn.textContent = '🎙️ Start Recording';
+                    });
+                });
+
+                smStopBtn.addEventListener('click', function() {
+                    if (smStopBtn.disabled) return;
+                    smStopBtn.disabled = true;
+                    smStopBtn.textContent = '⏳ Stopping...';
+                    // Stop polling so it doesn't override the upload button
+                    if (smPollInterval) { clearInterval(smPollInterval); smPollInterval = null; }
+
+                    fetch('/api/device/command', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'stop' })
+                    }).then(() => {
+                        // Wait for ESP32 to finalize, then show upload button
+                        var waited = 0;
+                        var waitInterval = setInterval(function() {
+                            waited += 1000;
+                            fetch('/api/device/stream-status').then(r => r.json()).then(function(d) {
+                                if (!d.isRecording || waited >= 12000) {
+                                    clearInterval(waitInterval);
+                                    showUploadReady();
+                                }
+                            }).catch(function() {
+                                if (waited >= 12000) { clearInterval(waitInterval); showUploadReady(); }
+                            });
+                        }, 1000);
+                    }).catch(() => {
+                        smStopBtn.disabled = false;
+                        smStopBtn.textContent = '🛑 Stop Recording';
+                    });
+                });
+
+                function showUploadReady() {
+                    stopSmLocalTimer();
+                    smStatusBadge.className = 'smart-mic-status online';
+                    smStatusText.textContent = '✅ Ready to upload';
+                    smRecordingDesc.style.display = 'none';
+                    smDoneDesc.style.display = 'block';
+                    smStopBtn.style.display = 'none';
+                    smStartBtn.style.display = 'none';
+                    smUploadBtn.style.display = 'block';
+                    smUploadBtn.disabled = false;
+                    smUploadBtn.textContent = '🚀 Save & Upload Lecture';
+                }
+
+                smUploadBtn.addEventListener('click', function() {
+                    var title = document.getElementById('lectureTitle').value.trim();
+                    if (!title) {
+                        document.getElementById('lectureTitle').style.borderColor = '#ef4444';
+                        document.getElementById('lectureTitle').focus();
+                        return;
+                    }
+                    smUploadBtn.disabled = true;
+                    smUploadBtn.textContent = '⏳ Uploading…';
+                    var subject = document.getElementById('lectureSubject').value;
+                    var language = document.getElementById('lectureLanguage').value;
+                    fetch('/api/device/process', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ title: title, subject: subject, language: language })
+                    }).then(function(r) { return r.json(); }).then(function(data) {
+                        if (data.success) {
+                            smStatusText.textContent = '✅ Uploaded! AI processing...';
+                            smDoneDesc.textContent = '⚙️ AI is generating summary, flashcards, quiz...';
+                            // Go to lecture page directly so auto-reload kicks in when done
+                            setTimeout(function() { window.location.href = '/lectures/' + data.lectureId; }, 1000);
+                        } else {
+                            alert('Error: ' + (data.error || 'Upload failed'));
+                            smUploadBtn.disabled = false;
+                            smUploadBtn.textContent = '🚀 Save & Upload Lecture';
+                        }
+                    }).catch(function() {
+                        alert('Network error. Please try again.');
+                        smUploadBtn.disabled = false;
+                        smUploadBtn.textContent = '🚀 Save & Upload Lecture';
+                    });
+                });
+
+                tabWebMic.addEventListener('click', function() {
+                    tabWebMic.classList.add('active'); tabSmartMic.classList.remove('active'); tabPiMic.classList.remove('active');
+                    recorderArea.style.display = 'flex';
+                    smartMicArea.style.display = 'none';
+                    piMicArea.style.display = 'none';
+                    if (smPollInterval) { clearInterval(smPollInterval); smPollInterval = null; }
+                });
+
+                tabSmartMic.addEventListener('click', function() {
+                    tabSmartMic.classList.add('active'); tabWebMic.classList.remove('active'); tabPiMic.classList.remove('active');
+                    recorderArea.style.display = 'none';
+                    smartMicArea.style.display = 'flex'; smartMicArea.style.flexDirection = 'column'; smartMicArea.style.alignItems = 'center';
+                    piMicArea.style.display = 'none';
+                    previewArea.style.display = 'none'; saveBtn.style.display = 'none';
+                    if (isRecording) stopRecording();
+                    if (smPollInterval) clearInterval(smPollInterval);
+                    smPollInterval = setInterval(pollSmartMic, 2000);
+                });
+
+                // ── Raspberry Pi Tab ──────────────────────────────────────
+                var tabPiMic   = document.getElementById('tabPiMic');
+                var piMicArea  = document.getElementById('piMicArea');
+                var piStatusBadge = document.getElementById('piStatusBadge');
+                var piStatusText  = document.getElementById('piStatusText');
+                var piLiveMsg     = document.getElementById('piLiveMsg');
+                var piServerUrl   = document.getElementById('piServerUrl');
+                var piSocket = null;
+
+                if (piServerUrl) piServerUrl.innerText = window.location.origin;
+
+                tabPiMic.addEventListener('click', function() {
+                    tabPiMic.classList.add('active'); tabWebMic.classList.remove('active'); tabSmartMic.classList.remove('active');
+                    recorderArea.style.display = 'none'; smartMicArea.classList.remove('active');
+                    piMicArea.style.display = 'flex'; piMicArea.style.flexDirection = 'column'; piMicArea.style.alignItems = 'center';
+                    previewArea.style.display = 'none'; saveBtn.style.display = 'none';
+                    if (isRecording) stopRecording();
+                    if (smPollInterval) clearInterval(smPollInterval);
+                    // Connect socket for Pi events
+                    if (!piSocket) {
+                        piSocket = io();
+                        piSocket.on('lecture:new', function(d) {
+                            piStatusBadge.className = 'smart-mic-status processing';
+                            piStatusText.textContent = '⚙️ Pi uploaded — Processing...';
+                            piLiveMsg.innerHTML = '📡 <b>New recording received:</b> ' + d.title + '<br>⚙️ AI is processing...';
+                        });
+                        piSocket.on('lecture:status', function(d) {
+                            if (d.status === 'processing') {
+                                piStatusBadge.className = 'smart-mic-status processing';
+                                piStatusText.textContent = '⚙️ Processing...';
+                                piLiveMsg.innerHTML = '⚙️ <b>Processing:</b> ' + (d.title || '') + '<br>Whisper + Groq AI running...';
+                            } else if (d.status === 'error') {
+                                piStatusBadge.className = 'smart-mic-status disabled';
+                                piStatusText.textContent = '❌ Error';
+                                piLiveMsg.innerHTML = '❌ Processing failed for: ' + (d.title || '');
+                            }
+                        });
+                        piSocket.on('lecture:done', function(d) {
+                            piStatusBadge.className = 'smart-mic-status online';
+                            piStatusText.textContent = '✅ Done!';
+                            piLiveMsg.innerHTML = '✅ <b>Complete:</b> ' + d.title + '<br>🧠 ' + (d.summary ? d.summary.substring(0,100)+'…' : '') + '<br><a href="/lectures" style="color:#7c3aed;">View on Dashboard →</a>';
+                        });
+                    }
+                });
+
+                saveBtn.addEventListener('click', function () {
+                    var title = lectureTitle.value.trim();
+                    if (!title) { lectureTitle.style.borderColor = '#ef4444'; lectureTitle.focus(); return; }
+                    if (!audioBlob) { alert('No recording found.'); return; }
+                    saveBtn.disabled = true; saveBtnText.textContent = 'Uploading…';
+                    var ext = audioBlob.type.includes('ogg') ? '.ogg' : '.webm';
+                    var fd = new FormData(); fd.append('title', title);
+                    fd.append('subject', lectureSubject.value); fd.append('language', lectureLanguage.value);
+                    fd.append('audioFile', audioBlob, 'lecture-' + Date.now() + ext);
+                    fetch('/upload-lecture', { method: 'POST', body: fd, redirect: 'follow' }).then(function (res) {
+                        // fetch follows redirects automatically — if we land on /lectures it's a success
+                        if (res.ok) {
+                            window.location.href = res.url || '/lectures';
+                        } else {
+                            return res.text().then(function (t) {
+                                throw new Error('Upload failed (' + res.status + '). Check title and try again.');
+                            });
+                        }
+                    }).catch(function (err) {
+                        alert('Upload failed: ' + err.message);
+                        saveBtn.disabled = false;
+                        saveBtnText.textContent = 'Save & Upload Lecture';
+                    });
+                });
+
+                lectureTitle.addEventListener('input', function () { lectureTitle.style.borderColor = ''; });
+                audioFile.addEventListener('change', function () { fileHint.textContent = audioFile.files[0] ? audioFile.files[0].name : 'No file selected'; });
+                dropZone.addEventListener('click', function (e) { if (e.target !== audioFile) audioFile.click(); });
+                dropZone.addEventListener('dragover', function (e) { e.preventDefault(); dropZone.classList.add('drag-over'); });
+                dropZone.addEventListener('dragleave', function () { dropZone.classList.remove('drag-over'); });
+                dropZone.addEventListener('drop', function (e) {
+                    e.preventDefault(); dropZone.classList.remove('drag-over');
+                    if (e.dataTransfer.files[0]) { audioFile.files = e.dataTransfer.files; fileHint.textContent = e.dataTransfer.files[0].name; }
+                });
+                fileUploadForm.addEventListener('submit', function (e) {
+                    hiddenTitle.value = lectureTitle.value.trim(); hiddenSubject.value = lectureSubject.value; hiddenLanguage.value = lectureLanguage.value;
+                    if (!hiddenTitle.value) { e.preventDefault(); lectureTitle.style.borderColor = '#ef4444'; lectureTitle.focus(); return; }
+                    fileSubmitBtn.disabled = true; fileSubmitBtn.textContent = 'Uploading…';
+                });
+            })();
+        </script>
+
+        <!-- ── Feature Highlights Section ─────────────────────────── -->
+        <section class="features-section">
+            <div class="features-section-badge">✨ What You Get</div>
+            <h2 class="features-section-title">Everything You Need to <span class="gradient-text">Learn Smarter</span></h2>
+            <p class="features-section-sub">LectureAI turns any recording into a full study kit — instantly.</p>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <span class="feature-card-icon">🧠</span>
+                    <div class="feature-card-title">Smart Summary</div>
+                    <p class="feature-card-desc">A concise, AI-generated summary of the entire lecture so you grasp the big picture in seconds.</p>
+                </div>
+                <div class="feature-card">
+                    <span class="feature-card-icon">🗺️</span>
+                    <div class="feature-card-title">Visual Mind Map</div>
+                    <p class="feature-card-desc">A tree-based mind map linking all key topics and subtopics for clear visual understanding.</p>
+                </div>
+                <div class="feature-card">
+                    <span class="feature-card-icon">🃏</span>
+                    <div class="feature-card-title">Flashcards</div>
+                    <p class="feature-card-desc">Flip-style Q&amp;A flashcards that let you actively test your recall of the most important concepts.</p>
+                </div>
+                <div class="feature-card">
+                    <span class="feature-card-icon">📝</span>
+                    <div class="feature-card-title">Interactive Quiz</div>
+                    <p class="feature-card-desc">Multiple-choice quiz with instant feedback and a score. Get 100%? Expect some confetti 🎉</p>
+                </div>
+                <div class="feature-card">
+                    <span class="feature-card-icon">💬</span>
+                    <div class="feature-card-title">Chat with AI</div>
+                    <p class="feature-card-desc">Ask any question about your lecture and get context-aware answers, powered by the full transcript.</p>
+                </div>
+                <div class="feature-card">
+                    <span class="feature-card-icon">📌</span>
+                    <div class="feature-card-title">Glossary &amp; Key Concepts</div>
+                    <p class="feature-card-desc">Auto-extracted terms, definitions, and key concepts — your personal lecture dictionary.</p>
+                </div>
+            </div>
+        </section>
+
+        <%- include('partials/footer') %>

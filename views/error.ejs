@@ -1,0 +1,22 @@
+<%#============================================================%>
+    <%# views/error.ejs %>
+        <%# Generic error page. %>
+            <%# Accepts: title (string), message (string) %>
+                <%#============================================================%>
+                    <%- include('partials/header') %>
+
+                        <div class="error-page">
+                            <div class="error-illustration">💥</div>
+                            <h1 class="error-title">
+                                <%= title || 'Something went wrong' %>
+                            </h1>
+                            <p class="error-message">
+                                <%= message || 'An unexpected error occurred. Please try again.' %>
+                            </p>
+                            <div class="error-actions">
+                                <a href="/" class="btn btn-primary">🏠 Go Home</a>
+                                <a href="/lectures" class="btn btn-secondary">📚 Dashboard</a>
+                            </div>
+                        </div>
+
+                        <%- include('partials/footer') %>

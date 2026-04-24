@@ -1,0 +1,84 @@
+<%# views/liveResult.ejs — Final lecture notes after live lecture ended %>
+<%- include('partials/header') %>
+
+<section class="live-result-section">
+  <div class="card live-result-card">
+    <div class="card-header">
+      <h1 class="card-title"><%= session.title %></h1>
+      <p class="card-subtitle"><%= session.subject %> · Lecture notes</p>
+    </div>
+
+    <% if (session.status === 'finalizing') { %>
+      <div class="live-finalizing">
+        <p>⏳ Generating final notes from your mini summaries…</p>
+        <p class="live-finalizing-hint">This page will update automatically.</p>
+      </div>
+      <script>
+        setTimeout(function () { window.location.reload(); }, 3000);
+      </script>
+    <% } else { %>
+      <% var fs = session.finalSummary || {}; %>
+      <div class="live-final-content">
+        <% if (fs.shortExplanation) { %>
+          <div class="live-block">
+            <h3 class="live-block-title">Overview</h3>
+            <p class="live-explanation"><%= fs.shortExplanation %></p>
+          </div>
+        <% } %>
+        <% if (fs.headings && fs.headings.length > 0) { %>
+          <div class="live-block">
+            <h3 class="live-block-title">Headings</h3>
+            <ul class="live-list">
+              <% fs.headings.forEach(function(h) { %>
+                <li><%= h %></li>
+              <% }); %>
+            </ul>
+          </div>
+        <% } %>
+        <% if (fs.keyConcepts && fs.keyConcepts.length > 0) { %>
+          <div class="live-block">
+            <h3 class="live-block-title">Key concepts</h3>
+            <ul class="live-list">
+              <% fs.keyConcepts.forEach(function(c) { %>
+                <li><%= c %></li>
+              <% }); %>
+            </ul>
+          </div>
+        <% } %>
+        <% if (fs.importantPoints && fs.importantPoints.length > 0) { %>
+          <div class="live-block">
+            <h3 class="live-block-title">Important points</h3>
+            <ul class="live-list">
+              <% fs.importantPoints.forEach(function(p) { %>
+                <li><%= p %></li>
+              <% }); %>
+            </ul>
+          </div>
+        <% } %>
+        <% if (!fs.shortExplanation && (!fs.headings || fs.headings.length === 0) && (!fs.keyConcepts || fs.keyConcepts.length === 0) && (!fs.importantPoints || fs.importantPoints.length === 0)) { %>
+          <p style="color:var(--text-muted); text-align:center; padding:2rem 0;">No summary content was generated. The lecture may have been too short or had no audio.</p>
+        <% } %>
+      </div>
+      <div class="live-result-actions">
+        <a href="/live" class="btn btn-secondary">▶️ New live lecture</a>
+        <a href="/lectures" class="btn btn-primary">📚 Dashboard</a>
+      </div>
+    <% } %>
+  </div>
+</section>
+
+<style>
+.live-result-section { max-width: 720px; margin: 0 auto; }
+.live-result-card { padding: var(--space-xl); }
+.live-finalizing { padding: var(--space-xl); text-align: center; color: var(--text-secondary); }
+.live-finalizing-hint { font-size: var(--font-sm); margin-top: var(--space-sm); }
+.live-final-content { margin: var(--space-lg) 0; }
+.live-block { margin-bottom: var(--space-xl); }
+.live-block-title { font-size: var(--font-lg); margin-bottom: var(--space-sm); color: var(--accent); }
+.live-explanation { line-height: 1.7; color: var(--text-primary); }
+.live-list { padding-left: var(--space-lg); }
+.live-list li { margin-bottom: var(--space-xs); }
+.live-result-actions { display: flex; gap: var(--space-md); margin-top: var(--space-xl); flex-wrap: wrap; }
+</style>
+
+<%- include('partials/footer') %>

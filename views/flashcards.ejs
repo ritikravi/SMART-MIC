@@ -1,0 +1,189 @@
+<%# views/flashcards.ejs — Flashcard Study Mode %>
+<%- include('partials/header') %>
+
+<div class="page-header">
+  <div class="page-header-left">
+    <a href="/lectures/<%= lecture._id %>" class="back-link">← Back to Lecture</a>
+    <h1 class="page-title">🃏 Flashcards: <%= lecture.title %></h1>
+    <p class="meta-date"><%= lecture.flashcards.length %> cards &nbsp;·&nbsp; <%= lecture.subject %></p>
+  </div>
+  <div style="display:flex; gap:.6rem; align-items:center; flex-wrap:wrap;">
+    <button class="btn btn-ghost btn-sm" onclick="shuffleCards()">🔀 Shuffle</button>
+    <a href="/quiz/<%= lecture._id %>" class="btn btn-secondary btn-sm">📝 Take Quiz</a>
+  </div>
+</div>
+
+<div style="max-width:680px; margin:0 auto; padding-bottom:3rem;">
+
+  <!-- Progress -->
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem;">
+    <span id="fcCounter" style="font-size:.9rem; color:var(--text-secondary);">Card 1 of <%= lecture.flashcards.length %></span>
+    <div style="display:flex; gap:.5rem;">
+      <span id="knownCount" style="font-size:.85rem; color:#22c55e;">✅ Known: 0</span>
+      <span style="color:var(--text-muted);">·</span>
+      <span id="reviewCount" style="font-size:.85rem; color:#f59e0b;">🔁 Review: 0</span>
+    </div>
+  </div>
+
+  <!-- Flip card -->
+  <div class="flashcard-wrap" style="justify-content:center; margin-bottom:1.5rem;">
+    <button class="fc-nav fc-prev" id="fcPrev" onclick="navigate(-1)">‹</button>
+    <div class="flashcard-viewport" style="flex:1;">
+      <% lecture.flashcards.forEach(function(fc, i) { %>
+      <div class="flashcard <%= i === 0 ? 'active' : '' %>" data-index="<%= i %>" id="fc-<%= i %>">
+        <div class="flashcard-inner" id="fci-<%= i %>">
+          <div class="flashcard-front">
+            <span class="fc-label">Question</span>
+            <p><%= fc.question %></p>
+            <span class="fc-hint">Click to flip</span>
+          </div>
+          <div class="flashcard-back">
+            <span class="fc-label">Answer</span>
+            <p><%= fc.answer %></p>
+          </div>
+        </div>
+      </div>
+      <% }); %>
+    </div>
+    <button class="fc-nav fc-next" id="fcNext" onclick="navigate(1)">›</button>
+  </div>
+
+  <!-- Action buttons -->
+  <div id="ratingBtns" style="display:flex; gap:.75rem; justify-content:center; margin-bottom:2rem;">
+    <button class="btn btn-sm" style="background:rgba(239,68,68,.15);border:1px solid #ef444466;color:#ef4444;" onclick="rateCard('review')">🔁 Need Review</button>
+    <button class="btn btn-sm" style="background:rgba(34,197,94,.15);border:1px solid #22c55e66;color:#22c55e;" onclick="rateCard('known')">✅ Got It</button>
+  </div>
+
+  <!-- Progress dots -->
+  <div id="progressDots" style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap;">
+    <% lecture.flashcards.forEach(function(_, i) { %>
+    <div class="fc-dot" id="dot-<%= i %>" style="width:10px;height:10px;border-radius:50%;background:var(--bg-secondary);border:1px solid var(--border);cursor:pointer;transition:background .2s;" onclick="goTo(<%= i %>)"></div>
+    <% }); %>
+  </div>
+
+  <!-- All done banner -->
+  <div id="allDoneBanner" style="display:none; text-align:center; margin-top:2rem;" class="result-card">
+    <p style="font-size:2rem; margin-bottom:.5rem;">🎉</p>
+    <p style="font-weight:600; font-size:1.1rem; margin-bottom:.5rem;">All cards reviewed!</p>
+    <p id="finalTally" style="color:var(--text-secondary); margin-bottom:1.25rem;"></p>
+    <div style="display:flex; gap:.75rem; justify-content:center; flex-wrap:wrap;">
+      <button class="btn btn-primary" onclick="resetCards()">🔄 Start Over</button>
+      <a href="/quiz/<%= lecture._id %>" class="btn btn-secondary">📝 Take Quiz</a>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function() {
+  var total = <%= lecture.flashcards.length %>;
+  var current = 0;
+  var ratings = {}; // index -> 'known' | 'review'
+  var order = Array.from({length: total}, function(_, i) { return i; });
+
+  function updateCounter() {
+    document.getElementById('fcCounter').textContent = 'Card ' + (current + 1) + ' of ' + total;
+    // Update dots
+    order.forEach(function(idx, pos) {
+      var dot = document.getElementById('dot-' + idx);
+      if (!dot) return;
+      if (pos === current) {
+        dot.style.background = 'var(--accent)';
+        dot.style.borderColor = 'var(--accent)';
+      } else if (ratings[idx] === 'known') {
+        dot.style.background = '#22c55e';
+        dot.style.borderColor = '#22c55e';
+      } else if (ratings[idx] === 'review') {
+        dot.style.background = '#f59e0b';
+        dot.style.borderColor = '#f59e0b';
+      } else {
+        dot.style.background = 'var(--bg-secondary)';
+        dot.style.borderColor = 'var(--border)';
+      }
+    });
+  }
+
+  function showCard(pos) {
+    // Hide all
+    document.querySelectorAll('.flashcard').forEach(function(el) { el.classList.remove('active'); });
+    var idx = order[pos];
+    var card = document.getElementById('fc-' + idx);
+    if (card) {
+      card.classList.add('active');
+      // Reset flip
+      var inner = document.getElementById('fci-' + idx);
+      if (inner) inner.style.transform = '';
+    }
+    updateCounter();
+  }
+
+  // Flip on click
+  document.querySelectorAll('.flashcard').forEach(function(card) {
+    card.addEventListener('click', function() {
+      var inner = document.getElementById('fci-' + card.dataset.index);
+      if (!inner) return;
+      var flipped = inner.style.transform === 'rotateY(180deg)';
+      inner.style.transform = flipped ? '' : 'rotateY(180deg)';
+    });
+  });
+
+  window.navigate = function(dir) {
+    var next = current + dir;
+    if (next < 0 || next >= total) return;
+    current = next;
+    showCard(current);
+  };
+
+  window.goTo = function(idx) {
+    var pos = order.indexOf(idx);
+    if (pos === -1) return;
+    current = pos;
+    showCard(current);
+  };
+
+  window.rateCard = function(rating) {
+    var idx = order[current];
+    ratings[idx] = rating;
+    var known = Object.values(ratings).filter(function(r) { return r === 'known'; }).length;
+    var review = Object.values(ratings).filter(function(r) { return r === 'review'; }).length;
+    document.getElementById('knownCount').textContent = '✅ Known: ' + known;
+    document.getElementById('reviewCount').textContent = '🔁 Review: ' + review;
+    updateCounter();
+
+    if (Object.keys(ratings).length >= total) {
+      document.getElementById('allDoneBanner').style.display = 'block';
+      document.getElementById('finalTally').textContent = '✅ Known: ' + known + '  ·  🔁 Need Review: ' + review;
+    } else if (current < total - 1) {
+      current++;
+      showCard(current);
+    }
+  };
+
+  window.shuffleCards = function() {
+    for (var i = order.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+    }
+    ratings = {};
+    current = 0;
+    document.getElementById('knownCount').textContent = '✅ Known: 0';
+    document.getElementById('reviewCount').textContent = '🔁 Review: 0';
+    document.getElementById('allDoneBanner').style.display = 'none';
+    showCard(0);
+  };
+
+  window.resetCards = function() {
+    order = Array.from({length: total}, function(_, i) { return i; });
+    ratings = {};
+    current = 0;
+    document.getElementById('knownCount').textContent = '✅ Known: 0';
+    document.getElementById('reviewCount').textContent = '🔁 Review: 0';
+    document.getElementById('allDoneBanner').style.display = 'none';
+    showCard(0);
+  };
+
+  showCard(0);
+})();
+</script>
+
+<%- include('partials/footer') %>

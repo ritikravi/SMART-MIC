@@ -1,0 +1,126 @@
+<%# views/liveStart.ejs — Start a long live lecture (up to 1 hour) %>
+<%- include('partials/header') %>
+
+<section class="hero">
+  <div class="hero-content">
+    <div class="hero-badge">⏱️ Long lectures</div>
+    <h1 class="hero-title">Live Lecture<br /><span class="gradient-text">Up to 1 Hour</span></h1>
+    <p class="hero-subtitle">Record continuously. We split into 30-second chunks, transcribe in real time, and build mini summaries every 5 minutes. When you end the lecture, you get structured notes.</p>
+  </div>
+</section>
+
+<section class="upload-section">
+  <div class="card upload-card">
+    <div class="card-header">
+      <h2 class="card-title">🎙️ Start a live lecture</h2>
+      <p class="card-subtitle">Enter title and options, then you’ll be taken to the recording page.</p>
+    </div>
+
+    <div id="liveStartError" class="alert alert-error" style="display:none;"></div>
+
+    <div class="form-group">
+      <label class="form-label" for="liveTitle">Lecture title</label>
+      <input type="text" id="liveTitle" class="form-input" placeholder="e.g. Calculus — Week 5" required />
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="liveSubject">Subject</label>
+        <select id="liveSubject" class="form-input form-select">
+          <option value="General">General</option>
+          <option value="Mathematics">Mathematics</option>
+          <option value="Physics">Physics</option>
+          <option value="Chemistry">Chemistry</option>
+          <option value="Biology">Biology</option>
+          <option value="Computer Science">Computer Science</option>
+          <option value="History">History</option>
+          <option value="Literature">Literature</option>
+          <option value="Economics">Economics</option>
+          <option value="Engineering">Engineering</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="liveLanguage">Language</label>
+        <select id="liveLanguage" class="form-input form-select">
+          <option value="en">English</option>
+          <option value="ur">Urdu</option>
+          <option value="hi">Hindi</option>
+          <option value="ar">Arabic</option>
+          <option value="fr">French</option>
+          <option value="de">German</option>
+          <option value="es">Spanish</option>
+          <option value="zh">Chinese</option>
+        </select>
+      </div>
+    </div>
+    <button type="button" class="btn btn-primary btn-full" id="liveStartBtn">
+      <span class="btn-icon">▶️</span> Start live lecture
+    </button>
+  </div>
+
+  <div class="how-it-works">
+    <h3 class="hiw-title">How live lecture works</h3>
+    <ul class="tip-list">
+      <li>Recording is split into <strong>30-second chunks</strong> and uploaded in the background.</li>
+      <li>Each chunk is transcribed and appended to the live transcript.</li>
+      <li>Every <strong>5 minutes</strong> we generate a short bullet-point mini summary.</li>
+      <li>When you click <strong>End lecture</strong>, we combine mini summaries into structured notes (headings, key concepts, important points).</li>
+    </ul>
+  </div>
+</section>
+
+<script>
+(function () {
+  var btn = document.getElementById('liveStartBtn');
+  var titleInput = document.getElementById('liveTitle');
+  var errorEl = document.getElementById('liveStartError');
+  var subjectSelect = document.getElementById('liveSubject');
+  var languageSelect = document.getElementById('liveLanguage');
+
+  function showError(msg) {
+    errorEl.textContent = msg;
+    errorEl.style.display = 'block';
+  }
+  function hideError() {
+    errorEl.style.display = 'none';
+  }
+
+  btn.addEventListener('click', function () {
+    var title = titleInput.value.trim();
+    if (!title) {
+      titleInput.focus();
+      showError('Please enter a lecture title.');
+      return;
+    }
+    hideError();
+    btn.disabled = true;
+    btn.textContent = 'Starting…';
+
+    fetch('/api/live/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: title,
+        subject: subjectSelect.value,
+        language: languageSelect.value,
+      }),
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.sessionId) {
+          window.location.href = '/live/' + data.sessionId;
+        } else {
+          showError(data.error || 'Failed to start session.');
+          btn.disabled = false;
+          btn.textContent = 'Start live lecture';
+        }
+      })
+      .catch(function () {
+        showError('Network error. Please try again.');
+        btn.disabled = false;
+        btn.textContent = 'Start live lecture';
+      });
+  });
+})();
+</script>
+
+<%- include('partials/footer') %>
